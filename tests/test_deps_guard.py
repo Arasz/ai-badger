@@ -11,7 +11,7 @@ from __future__ import annotations
 import pytest
 from conftest import _test_write
 
-DECLARED = "jsonschema>=4.26.0\npyyaml>=6.0.3\n"
+DECLARED = "jsonschema>=4.26.0\npyyaml>=6.0.4\n"
 ABSENT = "no_such_distribution_anywhere_xyz"
 # Installed in CI and in .venv, but never a runtime dependency of this framework.
 INSTALLED_BUT_UNDECLARED = "pylint"

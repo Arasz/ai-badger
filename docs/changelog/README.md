@@ -19,6 +19,7 @@ When cutting a release:
 <!-- changelog-index:start -->
 | Version | Entry |
 |---|---|
+| 0.221.3 | [dependency bumps: pydantic 2.14.4, pylint 4.1.5, pi 1.8.0, action pins](0.221.3-dependency-bumps.md) |
 | 0.221.2 | [a guide to the review-flow skill](0.221.2-review-flow-guide.md) |
 | 0.221.1 | [review-flow reads and writes UTF-8 on any locale](0.221.1-review-flow-utf8-child-output.md) |
 | 0.221.0 | [review-flow: a coordinator-driven code review with a typed flow model](0.221.0-review-flow.md) |

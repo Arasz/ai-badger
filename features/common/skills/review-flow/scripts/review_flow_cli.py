@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 # /// script
 # requires-python = ">=3.10"
-# dependencies = ["pydantic>=2.14.3,<3"]
+# dependencies = ["pydantic>=2.14.4,<3"]
 # ///
 """review_flow_cli.py — the review-flow coordinator's verbs over one typed flow.
 
@@ -46,7 +46,7 @@ try:
 except ImportError as _exc:
     if __name__ == "__main__":
         _reason = " ".join(str(_exc).split())
-        print(f"review-flow cli cannot start: {_reason}; it needs pydantic>=2.14.3,<3 "
+        print(f"review-flow cli cannot start: {_reason}; it needs pydantic>=2.14.4,<3 "
               "(launch it with `uv run --script`)", file=sys.stderr)
         sys.exit(3)
     raise
