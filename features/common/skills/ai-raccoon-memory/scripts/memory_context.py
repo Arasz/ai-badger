@@ -332,18 +332,19 @@ class SearchResult(NamedTuple):
 
 
 def find_executable(env: Mapping[str, str], home: Optional[str]) -> Optional[str]:
-    """`ai-raccoon` on the absolute entries of env PATH, else `<home>/.dotnet/tools/ai-raccoon`
-    if executable; a relative entry would resolve against the repo the hook runs in."""
+    """`racmem` (else the pre-rename `ai-raccoon`) on the absolute entries of env PATH or in
+    `<home>/.dotnet/tools`; a relative entry would resolve against the repo the hook runs in."""
     search_path = os.pathsep.join(entry for entry in (env.get("PATH") or "").split(os.pathsep)
                                   if os.path.isabs(entry))
-    if search_path:
-        found = shutil.which("ai-raccoon", path=search_path)
-        if found:
-            return os.path.abspath(found)
-    if home:
-        fallback = Path(home) / ".dotnet" / "tools" / "ai-raccoon"
-        if fallback.is_file() and os.access(fallback, os.X_OK):
-            return os.path.abspath(fallback)
+    for name in ("racmem", "ai-raccoon"):
+        if search_path:
+            found = shutil.which(name, path=search_path)
+            if found:
+                return os.path.abspath(found)
+        if home:
+            fallback = Path(home) / ".dotnet" / "tools" / name
+            if fallback.is_file() and os.access(fallback, os.X_OK):
+                return os.path.abspath(fallback)
     return None
 
 

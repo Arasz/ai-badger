@@ -31,8 +31,8 @@ a no-op.
 
 **CLI prerequisite (only when the watch errors):** `watching-disabled` or `path-outside-scope`
 means the one-time per-install setup is missing (quote the `*` so the shell does not expand it):
-`ai-raccoon watch scope add '<project-id|*>' <path>`, then
-`ai-raccoon watch enable '<project-id|*>' true`. If the `memory_watch_*` tools are not listed at
+`racmem watch scope add '<project-id|*>' <path>`, then
+`racmem watch enable '<project-id|*>' true`. If the `memory_watch_*` tools are not listed at
 all (older tool build on another machine), update the tool: `dotnet tool update -g arasz.ai-raccoon`.
 
 ## 2. Search-first workflow
@@ -69,7 +69,7 @@ low-rated entries; shared entries are exempt.
 - A `query` result (`kind=code` or `kind=both`) carrying a warning starting
   `code engine not configured` means its code section is FTS5 keyword matches only — semantic
   code hits are missing, not absent; don't read it as a complete answer. Tell the user, once
-  per session, verbatim: run `ai-raccoon model set code default` (downloads and activates the
+  per session, verbatim: run `racmem model set code default` (downloads and activates the
   default code embedding model, ~187 MB, one-off) — don't repeat the hint on later searches in
   the same session. Don't re-run the search hoping for vector results: nothing changes until
   that command runs.
@@ -89,7 +89,7 @@ on pi. It is POSIX only: on Windows it stays silent and spawns nothing.
 **When it fires.** Every prompt that passes pi's `shouldEnrich` gate (long enough, enough
 distinct words, not a slash command or a control word like `continue`), in a project where
 `.ai-badger/project-id` resolves and the `ai-raccoon` executable is found (`PATH` first, then
-`~/.dotnet/tools/ai-raccoon`). A turn the harness wrote rather than a person (one that starts
+`~/.dotnet/tools/racmem`). A turn the harness wrote rather than a person (one that starts
 with a marker in `INJECTED_PREFIXES`, such as `<task-notification>`, or holds only
 `<system-reminder>` blocks) is skipped before any search or spawn. Leading reminder blocks in
 front of your own text are stripped and the rest is gated as usual; a question whose first line
@@ -257,9 +257,9 @@ record_decision {"projectId": "<id>", "taskId": "aib-example", "sessionId": "<se
 **When the reply is rejected.** In ai-raccoon 2.6.0 and earlier, the decision tools commit the
 write, but a host that validates the tool output schema (Claude Code is the one known host) can
 reject the reply (null fields marked required). Do not retry. Check the write with
-`ai-raccoon decisions preview --project-id <id> --task-id <taskId>`. If a retry is necessary, send the same sessionId and the same requestId,
+`racmem decisions preview --project-id <id> --task-id <taskId>`. If a retry is necessary, send the same sessionId and the same requestId,
 so the server replays the first result. Where MCP is not available (pi), the CLI
-`ai-raccoon decisions task register | record | get | query | export | preview` is the primary path.
+`racmem decisions task register | record | get | query | export | preview` is the primary path.
 
 ## 10. Verification Checklist
 

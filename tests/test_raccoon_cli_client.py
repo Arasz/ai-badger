@@ -295,7 +295,7 @@ def test_register_failure_notes_name_the_command(project_id_script, raccoon_cli_
 
     Mutation: drop the shlex.join command from one band's note, or drop --name from it.
     """
-    command = shlex.join(["ai-raccoon", "project", "id", "register", GUID, "--name", "demo"])
+    command = shlex.join(["racmem", "project", "id", "register", GUID, "--name", "demo"])
     codes = [project_id_script.EXIT_UNPARSEABLE, project_id_script.KEY_BAND[0],
              project_id_script.SERVER_BAND[-1], project_id_script.TIMEOUT_CODE,
              project_id_script.EXIT_NOT_GUID]
