@@ -730,6 +730,12 @@ search capped at 5 s; see [data access](reference/data-access.md). `AI_BADGER_ME
 skill's section 8 and [ADR-0031](adr/0031-per-prompt-memory-context-through-the-ai-raccoon-proxy.md)
 carry the details.
 
+**Companion plugins.** The public repo
+[ai-raccoon-integrations](https://github.com/Arasz/ai-raccoon-integrations) ships Claude plugins
+for ai-raccoon: `raccoon` (skills), `raccoon-stats` and, later, `raccoon-rag`. They do not
+change this skill. With `raccoon-rag` installed, set `AI_BADGER_MEMORY_CONTEXT=0` so one prompt
+gets one memory-context block; the skill's section 8 has the details.
+
 **When to use it.** Any session in a project that has the server installed — the MCP entry is
 declared when `ai-raccoon` is on PATH. Install it with
 `dotnet tool install -g ai-raccoon`.

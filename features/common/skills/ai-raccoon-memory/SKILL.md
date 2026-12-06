@@ -221,6 +221,15 @@ this port collapses line breaks in paths and ranks to one space (pi keeps them r
 for a list or object rank, counts truncation in code points, and cuts a path at 300 and a rank
 at 32 characters. The "Parity with pi" section of ADR-0031 lists every divergence.
 
+**Companion plugins (ai-raccoon-integrations).** The public repo
+[Arasz/ai-raccoon-integrations](https://github.com/Arasz/ai-raccoon-integrations) adds Claude
+plugins on top of ai-raccoon: `raccoon` (skills such as search, remember, agent-rules and
+project-id), `raccoon-stats` (a stats mod) and, in its phase 3, `raccoon-rag`. `raccoon-rag` is a
+`UserPromptSubmit` hook that does the same job as this section's hook. This skill and its
+memory-first gate stay as they are. If you install both sets, expect two skills for the same
+work and, with `raccoon-rag`, two memory-context blocks on one prompt. When `raccoon-rag` is
+installed, set `AI_BADGER_MEMORY_CONTEXT=0` to turn this hook off.
+
 ## 9. Decisions
 
 ai-raccoon also keeps versioned decision records for each task. Every write takes four ids:
