@@ -19,6 +19,7 @@ When cutting a release:
 <!-- changelog-index:start -->
 | Version | Entry |
 |---|---|
+| 0.222.1 | [0.222.1: planner depth limit no longer depends on the Python version](0.222.1-local-test-failures.md) |
 | 0.222.0 | [the memory server's command is `racmem`](0.222.0-racmem-command.md) |
 | 0.221.4 | [link to the ai-raccoon-integrations repo](0.221.4-ai-raccoon-integrations-link.md) |
 | 0.221.3 | [dependency bumps: pydantic 2.14.4, pylint 4.1.5, pi 1.8.0, action pins](0.221.3-dependency-bumps.md) |

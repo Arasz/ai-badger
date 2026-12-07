@@ -287,9 +287,9 @@ def build_user_prompt(query: str) -> str:
 
 
 def _object_spans(text: str) -> List[Tuple[int, int]]:
-    """Every brace-balanced span opening at most `PLAN_DEPTH_MAX` deep, by start; braces
-    inside strings are inert."""
-    stack: List[int] = []
+    """Every brace-balanced span opening at most `PLAN_DEPTH_MAX` deep and nesting no deeper
+    than that itself, by start; braces inside strings are inert."""
+    stack: List[List[int]] = []  # [start, height of the tallest closed child]
     spans: List[Tuple[int, int]] = []
     in_string = escaped = False
     for index, char in enumerate(text):
@@ -303,11 +303,14 @@ def _object_spans(text: str) -> List[Tuple[int, int]]:
         elif char == '"':
             in_string = True
         elif char == "{":
-            stack.append(index)
+            stack.append([index, 0])
         elif char == "}" and stack:
             depth = len(stack)
-            start = stack.pop()
-            if depth <= PLAN_DEPTH_MAX:
+            start, child_height = stack.pop()
+            height = child_height + 1
+            if stack:
+                stack[-1][1] = max(stack[-1][1], height)
+            if depth <= PLAN_DEPTH_MAX and height <= PLAN_DEPTH_MAX:
                 spans.append((start, index))
     spans.sort()
     return spans
