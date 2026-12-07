@@ -52,7 +52,7 @@ class Rig:
     def __init__(self, root: Path):
         self.home = root / "h"
         self.home.mkdir()
-        self.exe = root / "ai-raccoon"
+        self.exe = root / "racmem"  # the first name the hook looks for
         self.exe.write_text(f"#!{sys.executable}\n" + FAKE.read_text(encoding="utf-8"),
                             encoding="utf-8")
         self.exe.chmod(0o755)
@@ -277,6 +277,7 @@ def run_hook(rig, event, session=SESSION):
     """Run memory_broker_hook.py with a Claude-shaped payload under the rig's env."""
     env = dict(os.environ, HOME=str(rig.home), PATH=str(rig.exe.parent) + os.pathsep
                + os.environ.get("PATH", ""))
+    env.pop("AI_BADGER_MEMORY_CONTEXT", None)  # a developer's kill switch must not reach the rig
     payload = {"hook_event_name": event, "session_id": session, "cwd": str(rig.home)}
     return subprocess.run([sys.executable, str(SCRIPTS / "memory_broker_hook.py")],
                           input=json.dumps(payload), text=True, capture_output=True,
