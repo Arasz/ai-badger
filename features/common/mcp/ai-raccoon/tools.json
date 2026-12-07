@@ -42,7 +42,7 @@
 {"name":"query_decisions","intent":"Search current decisions by literal text, category, status or task selector, one page at a time.","tags":["search","read"]},
 {"name":"find_decision_precedents","intent":"Find accepted, currently valid decisions that match a scenario, before you decide something new.","tags":["search","read"]},
 {"name":"get_decision_graph","intent":"Walk the edges around one decision upstream, downstream or both; returns nodes and typed edges.","tags":["navigation","read"]},
-{"name":"export_decisions","intent":"Return the complete decision snapshot for selected tasks as JSON; over 1 MiB, use the ai-raccoon decisions export CLI.","tags":["read"]},
+{"name":"export_decisions","intent":"Return the complete decision snapshot for selected tasks as JSON; over 1 MiB, use the racmem decisions export CLI.","tags":["read"]},
 {"name":"preview_decisions","intent":"Return a compact text summary of the selected tasks' decisions and their direct links.","tags":["read"]}
   ]
 }

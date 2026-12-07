@@ -1,24 +1,24 @@
 {
   "$schema": "../../../../schemas/mcp-server.schema.json",
   "name": "ai-raccoon",
-  "package": "ai-raccoon",
-  "description": "Agent memory server: semantic search, durable-fact writes, workspaces, promotion to a shared tier, directory watching, and versioned decision records linked per task, served over MCP stdio by default; `ai-raccoon serve` launches the HTTP mode on 127.0.0.1:7721/mcp with a 4h idle watchdog. The catalog declares it scope:user, so the operator registers it once in a user-global config instead of every project declaring it.",
+  "package": "racmem",
+  "description": "Agent memory server: semantic search, durable-fact writes, workspaces, promotion to a shared tier, directory watching, and versioned decision records linked per task, served over MCP stdio by default; `racmem serve` launches the HTTP mode on 127.0.0.1:7721/mcp with a 4h idle watchdog. The catalog declares it scope:user, so the operator registers it once in a user-global config instead of every project declaring it.",
   "homepage": "https://github.com/Arasz/ai-raccoon",
   "prerequisite": {
     "summary": "the ai-raccoon global .NET tool",
-    "check": "ai-raccoon --version",
-    "install": "dotnet tool install -g ai-raccoon",
+    "check": "racmem --version",
+    "install": "dotnet tool install -g racmem",
     "local": {
       "summary": "Local .NET tool manifest installation",
-      "check": "dotnet tool run ai-raccoon --version",
-      "install": "dotnet tool install ai-raccoon --local",
-      "command": "dotnet tool install ai-raccoon --local"
+      "check": "dotnet tool run racmem --version",
+      "install": "dotnet tool install racmem --local",
+      "command": "dotnet tool install racmem --local"
     },
     "global": {
       "summary": "Global .NET tool installation",
-      "check": "ai-raccoon --version",
-      "install": "dotnet tool install -g ai-raccoon",
-      "command": "dotnet tool install -g ai-raccoon"
+      "check": "racmem --version",
+      "install": "dotnet tool install -g racmem",
+      "command": "dotnet tool install -g racmem"
     }
   }
 }

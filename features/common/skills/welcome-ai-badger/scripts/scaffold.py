@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Materialize a target repo's .ai-badger/ scaffold from a validated config.json.
 
-MECHANICAL ONLY — no LLM, no network (except the optional ai-raccoon project-id
+MECHANICAL ONLY — no LLM, no network (except the optional racmem project-id
 lookup/registration when installing, and optional plugin installs, both skippable). The
 agent authors config.json; this script does everything else deterministically
 and idempotently (safe to re-run; it rewrites managed files and refreshes the manifest).

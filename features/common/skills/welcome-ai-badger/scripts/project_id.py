@@ -190,7 +190,7 @@ def registration_enabled(env: Optional[Dict[str, str]] = None) -> bool:
 
 
 def find_raccoon(env: Dict[str, str]) -> Optional[str]:
-    """`ai-raccoon` on the absolute PATH entries, else `<HOME>/.dotnet/tools/ai-raccoon`.
+    """`racmem` (else the pre-rename `ai-raccoon`) on the absolute PATH entries or in `<HOME>/.dotnet/tools`.
 
     A twin of memory_context.find_executable: the bootstrap scaffolder ships without a
     framework checkout and must not depend on a hook module.
@@ -198,15 +198,16 @@ def find_raccoon(env: Dict[str, str]) -> Optional[str]:
     """
     search_path = os.pathsep.join(
         entry for entry in (env.get("PATH") or "").split(os.pathsep) if os.path.isabs(entry))
-    if search_path:
-        found = shutil.which("ai-raccoon", path=search_path)
-        if found:
-            return os.path.abspath(found)
     home = env.get("HOME")
-    if home:
-        fallback = Path(home) / ".dotnet" / "tools" / "ai-raccoon"
-        if fallback.is_file() and os.access(fallback, os.X_OK):
-            return os.path.abspath(fallback)
+    for name in ("racmem", "ai-raccoon"):
+        if search_path:
+            found = shutil.which(name, path=search_path)
+            if found:
+                return os.path.abspath(found)
+        if home:
+            fallback = Path(home) / ".dotnet" / "tools" / name
+            if fallback.is_file() and os.access(fallback, os.X_OK):
+                return os.path.abspath(fallback)
     return None
 
 
@@ -261,7 +262,7 @@ def _stderr_candidates(stderr: str) -> List[str]:
 def _with_command(text: str, argv: Optional[List[str]]) -> str:
     if argv is None:
         return text
-    return f"{text} (command: {shlex.join(['ai-raccoon', *argv])})"
+    return f"{text} (command: {shlex.join(['racmem', *argv])})"
 
 
 def _timeout_note(timeout: float, argv: Optional[List[str]] = None) -> str:

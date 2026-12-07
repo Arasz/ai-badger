@@ -40,11 +40,12 @@ class GuardRefusal(BaseException):
 def _real_executables() -> frozenset:
     """Realpaths of the real ai-raccoon, captured before any test redirects PATH or HOME."""
     found = set()
-    on_path = shutil.which("ai-raccoon")
-    if on_path:
-        found.add(os.path.realpath(on_path))
     home = pwd.getpwuid(os.getuid()).pw_dir
-    found.add(os.path.realpath(os.path.join(home, ".dotnet", "tools", "ai-raccoon")))
+    for name in ("racmem", "ai-raccoon"):
+        on_path = shutil.which(name)
+        if on_path:
+            found.add(os.path.realpath(on_path))
+        found.add(os.path.realpath(os.path.join(home, ".dotnet", "tools", name)))
     return frozenset(found)
 
 

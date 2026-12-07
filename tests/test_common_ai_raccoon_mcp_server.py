@@ -8,8 +8,8 @@ from conftest import _test_write
 
 
 AI_RACCOON = "ai-raccoon"
-AI_RACCOON_COMMAND = "ai-raccoon"  # zero-arg stdio launch — no args!
-AI_RACCOON_AVAILABILITY = {"command": "ai-raccoon"}
+AI_RACCOON_COMMAND = "racmem"  # zero-arg stdio launch — no args!
+AI_RACCOON_AVAILABILITY = {"command": "racmem"}
 HERMES = "hermes"
 CODE_REVIEW_GRAPH = "code-review-graph"
 
@@ -96,7 +96,7 @@ def _patch_ai_raccoon_lookup(monkeypatch, load_script, ai_raccoon_path):
     mcp_tools = sys.modules["mcp_tools"]
 
     def fake_which(command):
-        if command == AI_RACCOON:
+        if command == AI_RACCOON_COMMAND:
             return ai_raccoon_path
         if command == HERMES:
             return "/fake/hermes"
@@ -148,8 +148,8 @@ def test_ai_raccoon_meta_json_pins_the_migrated_package_id(root, load_script):
     bl = load_script("engine/badger_lib.py")
     meta = bl.load_json(root / "features" / "common" / "mcp" / AI_RACCOON / "meta.json")
 
-    assert meta["package"] == "ai-raccoon"
-    assert meta["prerequisite"]["install"] == "dotnet tool install -g ai-raccoon"
+    assert meta["package"] == "racmem"
+    assert meta["prerequisite"]["install"] == "dotnet tool install -g racmem"
 
 
 def test_installed_ai_raccoon_is_declared_at_user_scope_not_in_mcp_json(
@@ -159,7 +159,7 @@ def test_installed_ai_raccoon_is_declared_at_user_scope_not_in_mcp_json(
     The operator registers it once in a user-global config, so a project-scoped copy
     would only collide with that one.
     """
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     scaf = _scaffold(make_scaffolder)
 
     declared = scaf.mcp.declared_servers()
@@ -180,7 +180,7 @@ def test_installed_ai_raccoon_is_declared_at_user_scope_not_in_mcp_json(
 def test_a_project_can_declare_ai_raccoon_project_scoped(
         monkeypatch, load_script, make_scaffolder):
     """The project's own decision overrides the framework's default, in this direction too."""
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     scaf = _scaffold(make_scaffolder, project_scoped=True)
 
     scaf.mcp.generate_mcp_json()
@@ -189,7 +189,7 @@ def test_a_project_can_declare_ai_raccoon_project_scoped(
     # Zero-arg command: the rendered entry carries no "args" key. Host-dependent
     # ${HOME} rewrite is neutralized by the suite's session-scoped HOME redirection.
     assert generated["mcpServers"][AI_RACCOON] == {
-        "command": "ai-raccoon",
+        "command": "racmem",
         "tools": ["*"],
     }
 
@@ -217,7 +217,7 @@ def test_unavailable_ai_raccoon_is_omitted_while_others_remain(
 def test_unavailable_ai_raccoon_is_removed_from_an_existing_generated_config(
         monkeypatch, load_script, make_scaffolder):
     """The removal path, for a project that declares the server project-scoped."""
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     scaf = _scaffold(make_scaffolder, project_scoped=True)
     scaf.mcp.generate_mcp_json()
     assert AI_RACCOON in json.loads(
@@ -252,12 +252,12 @@ def test_unavailable_ai_raccoon_does_not_remove_a_user_authored_entry(
 def test_unavailable_ai_raccoon_removes_a_home_relative_generated_entry(
         monkeypatch, load_script, make_scaffolder):
     """The home-relative removal, for a project that declares the server project-scoped."""
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     scaf = _scaffold(make_scaffolder, project_scoped=True)
     scaf.mcp.generate_mcp_json()
     target = make_scaffolder.target
     generated = json.loads((target / ".mcp.json").read_text(encoding="utf-8"))
-    generated["mcpServers"][AI_RACCOON]["command"] = "${HOME}/.dotnet/tools/ai-raccoon"
+    generated["mcpServers"][AI_RACCOON]["command"] = "${HOME}/.dotnet/tools/racmem"
     _test_write(target / ".mcp.json", json.dumps(generated), encoding="utf-8")
 
     _patch_ai_raccoon_lookup(monkeypatch, load_script, None)
@@ -291,7 +291,7 @@ def test_availability_override_all_forces_every_declared_server(
 
 def test_availability_override_none_forces_nothing_declared(
         monkeypatch, load_script, make_scaffolder):
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     monkeypatch.setenv("AI_BADGER_MCP_AVAILABILITY", "none")
     scaf = _scaffold(make_scaffolder)
 
@@ -306,7 +306,7 @@ def test_availability_override_unset_falls_back_to_path_probe(
         monkeypatch, load_script, make_scaffolder):
     """No override: the PATH probe decides, as before (default behavior unchanged)."""
     monkeypatch.delenv("AI_BADGER_MCP_AVAILABILITY", raising=False)
-    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/ai-raccoon")
+    _patch_ai_raccoon_lookup(monkeypatch, load_script, "/fake/racmem")
     scaf = _scaffold(make_scaffolder)
     assert AI_RACCOON in scaf.mcp.declared_servers()
 
@@ -415,7 +415,7 @@ def test_decisions_skill_section_carries_the_recovery_rule(root):
     section = _decisions_section(root)
 
     assert "do not retry" in section.lower()
-    assert "ai-raccoon decisions" in section
+    assert "racmem decisions" in section
     assert "same requestId" in section
 
 
