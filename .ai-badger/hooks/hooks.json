@@ -20,15 +20,6 @@
         ]
       },
       {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py not found - hook skipped\"}'; fi",
-            "timeout": 10
-          }
-        ]
-      },
-      {
         "matcher": "startup|resume",
         "hooks": [
           {
@@ -61,15 +52,6 @@
           {
             "type": "command",
             "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/prompt-markers/scripts/user_prompt_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/prompt-markers/scripts/user_prompt_hook.py\"; elif [ -f \".ai-badger/skills/prompt-markers/scripts/user_prompt_hook.py\" ]; then python3 \".ai-badger/skills/prompt-markers/scripts/user_prompt_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/prompt-markers/scripts/user_prompt_hook.py not found - hook skipped\"}'; fi"
-          }
-        ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_context_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_context_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_context_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_context_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_context_hook.py not found - hook skipped\"}'; fi",
-            "timeout": 100
           }
         ]
       }
@@ -108,15 +90,6 @@
             "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/task/scripts/stop_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/task/scripts/stop_hook.py\"; elif [ -f \".ai-badger/skills/task/scripts/stop_hook.py\" ]; then python3 \".ai-badger/skills/task/scripts/stop_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/task/scripts/stop_hook.py not found - hook skipped\"}'; fi"
           }
         ]
-      },
-      {
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_broker_hook.py not found - hook skipped\"}'; fi",
-            "timeout": 10
-          }
-        ]
       }
     ],
     "PreToolUse": [
@@ -135,16 +108,6 @@
           {
             "type": "command",
             "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/welcome-ai-badger/scripts/generated_file_guard.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/welcome-ai-badger/scripts/generated_file_guard.py\"; elif [ -f \".ai-badger/skills/welcome-ai-badger/scripts/generated_file_guard.py\" ]; then python3 \".ai-badger/skills/welcome-ai-badger/scripts/generated_file_guard.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/welcome-ai-badger/scripts/generated_file_guard.py not found - hook skipped\"}'; fi",
-            "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "Grep|Glob|Bash",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py not found - hook skipped\"}'; fi",
             "timeout": 10
           }
         ]
@@ -197,33 +160,6 @@
             "type": "command",
             "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/test-economy/scripts/suite_economy_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/test-economy/scripts/suite_economy_hook.py\"; elif [ -f \".ai-badger/skills/test-economy/scripts/suite_economy_hook.py\" ]; then python3 \".ai-badger/skills/test-economy/scripts/suite_economy_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/test-economy/scripts/suite_economy_hook.py not found - hook skipped\"}'; fi",
             "timeout": 10
-          }
-        ]
-      },
-      {
-        "matcher": "^(mcp__.+__|.+-)?query$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py not found - hook skipped\"}'; fi"
-          }
-        ]
-      },
-      {
-        "matcher": "^(mcp__.+__|.+-)?query$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py not found - hook skipped\"}'; fi"
-          }
-        ]
-      },
-      {
-        "matcher": "Read|ReadFile",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "if [ -f \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\" ]; then python3 \"${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\"; elif [ -f \".ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\" ]; then python3 \".ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py\"; else echo '{\"systemMessage\": \"ai-badger: .ai-badger/skills/ai-raccoon-memory/scripts/memory_grade_hook.py not found - hook skipped\"}'; fi"
           }
         ]
       },

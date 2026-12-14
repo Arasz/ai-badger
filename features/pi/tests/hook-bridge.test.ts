@@ -687,25 +687,6 @@ describe("parseDeliveryStdout extracts the aiBadgerBus summary alongside the mai
   });
 });
 
-describe("the shipped PostToolUse matchers fire on the MCP names pi delivers", () => {
-  // The framework's own hooks.json, read from this repo; a mirror without it skips loudly.
-  const source = join(import.meta.dir, "..", "..", "common", "hooks", "hooks.json");
-  const present = existsSync(source);
-  const shipped = present ? postToolUseCommands(JSON.parse(readFileSync(source, "utf-8"))) : [];
-  const fired = (tool: string) => postCommandsForTool(shipped, tool).join("\n");
-
-  test.skipIf(!present)("query fires the marker and the grade hook", () => {
-    for (const tool of ["mcp_ai-raccoon_query", "mcp__ai-raccoon__query"]) {
-      expect(fired(tool)).toContain("memory_first_gate_post_hook.py");
-      expect(fired(tool)).toContain("memory_grade_hook.py");
-    }
-  });
-
-  test.skipIf(!present)("a longer tool name from the same server fires nothing", () => {
-    expect(fired("mcp_ai-raccoon_query_extra")).toBe("");
-  });
-});
-
 describe("matchers follow Claude's documented semantics, judged by the shared Python rule", () => {
   // The verdicts come from tests/hook_matcher_rules.py (claude_matches), so the TS bridge and
   // the Python wiring tests answer from one rule. Each tool is tried in its Claude spelling

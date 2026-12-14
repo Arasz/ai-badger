@@ -16,7 +16,7 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 SCHEMA = json.loads((ROOT / "schemas" / "config.schema.json").read_text(encoding="utf-8"))
-CLIENT = ROOT / "features/common/skills/ai-raccoon-memory/scripts/openrouter_client.py"
+CLIENT = ROOT / "features/common/skills/task-decomposition/scripts/openrouter_client.py"
 
 
 def minimal_config():

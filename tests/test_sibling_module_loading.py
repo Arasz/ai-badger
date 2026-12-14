@@ -1,9 +1,9 @@
-"""Sibling-module loading in ai_badger_hooks.py (`_load_memory_first_gate` and friends).
+"""Sibling-module loading in ai_badger_hooks.py (`_load_commit_reminder` and friends).
 
 A missing sibling (an older scaffold) must fail open — allow, never stall — but say ONCE that
 it did (F2: a silently inert registered hook is this repo's recurring defect). A broken one
-(syntax error, or a module that raises at import time) must be loud: the memory-first gate's
-failure must say "gate disabled" (the acceptance criterion), and every loader must report a
+(syntax error, or a module that raises at import time) must be loud: the commit reminder's
+failure must say "disabled" (the acceptance criterion), and every loader must report a
 broken module exactly once per process rather than re-logging on every call.
 """
 from __future__ import annotations
@@ -21,7 +21,6 @@ HOOKS = "features/common/hooks/ai_badger_hooks.py"
 
 SYNTAX_ERROR_SOURCE = "def broken(:\n"
 RUNTIME_ERROR_SOURCE = "raise RuntimeError('boom at import time')\n"
-HEALTHY_MEMORY_FIRST_GATE_SOURCE = "LOADED = True\n"
 HEALTHY_COMMIT_REMINDER_SOURCE = "LOADED = True\n"
 
 
@@ -46,7 +45,6 @@ def hooks_module(tmp_path, root):
     finally:
         sys.modules.pop(label, None)
         for name in (
-                module.MEMORY_FIRST_GATE_MODULE_NAME,
                 module.MCP_MATCHER_MODULE_NAME,
                 module.SYNC_MODULE_NAME,
                 module.COMMIT_REMINDER_MODULE_NAME,
@@ -62,37 +60,36 @@ def _stage_sibling(hooks_module, tmp_path, filename, source):
 
 
 # --------------------------------------------------------------------------- broken: loud
-def test_a_broken_memory_first_gate_logs_gate_disabled(hooks_module, tmp_path, caplog):
-    _stage_sibling(hooks_module, tmp_path, "memory_first_gate.py", SYNTAX_ERROR_SOURCE)
+def test_a_broken_commit_reminder_logs_disabled(hooks_module, tmp_path, caplog):
+    _stage_sibling(hooks_module, tmp_path, "commit_reminder.py", SYNTAX_ERROR_SOURCE)
     caplog.set_level(logging.WARNING, logger="ai_badger_hooks")
 
-    result = hooks_module._load_memory_first_gate()
+    result = hooks_module._load_commit_reminder()
 
     assert result is None
-    assert any("gate disabled" in record.message for record in caplog.records)
+    assert any("disabled" in record.message for record in caplog.records)
 
 
 def test_a_broken_sibling_logs_exactly_once_across_repeated_calls(hooks_module, tmp_path, caplog):
-    _stage_sibling(hooks_module, tmp_path, "memory_first_gate.py", SYNTAX_ERROR_SOURCE)
+    _stage_sibling(hooks_module, tmp_path, "commit_reminder.py", SYNTAX_ERROR_SOURCE)
     caplog.set_level(logging.WARNING, logger="ai_badger_hooks")
 
-    results = [hooks_module._load_memory_first_gate() for _ in range(3)]
+    results = [hooks_module._load_commit_reminder() for _ in range(3)]
 
-    matching = [r for r in caplog.records if "gate disabled" in r.message]
+    matching = [r for r in caplog.records if "disabled" in r.message]
     assert len(matching) == 1
     assert results == [None, None, None]
-    assert hooks_module.MEMORY_FIRST_GATE_MODULE_NAME not in sys.modules
 
 
 def test_a_sibling_that_raises_at_import_time_is_also_caught(hooks_module, tmp_path, caplog):
     """Not every broken module is a SyntaxError — one that imports fine but raises counts too."""
-    _stage_sibling(hooks_module, tmp_path, "memory_first_gate.py", RUNTIME_ERROR_SOURCE)
+    _stage_sibling(hooks_module, tmp_path, "commit_reminder.py", RUNTIME_ERROR_SOURCE)
     caplog.set_level(logging.WARNING, logger="ai_badger_hooks")
 
-    result = hooks_module._load_memory_first_gate()
+    result = hooks_module._load_commit_reminder()
 
     assert result is None
-    assert any("gate disabled" in record.message for record in caplog.records)
+    assert any("disabled" in record.message for record in caplog.records)
 
 
 # ------------------------------------------------------------------ absent: fail open, once
@@ -101,22 +98,22 @@ def test_an_absent_sibling_fails_open_and_logs_once(hooks_module, caplog):
     """F2 - no sibling file means no gate (an older scaffold), but the absence is observable."""
     caplog.set_level(logging.DEBUG, logger="ai_badger_hooks")
 
-    result = hooks_module._load_memory_first_gate()
+    result = hooks_module._load_commit_reminder()
 
     assert result is None
     missing = [r for r in caplog.records if "missing" in r.getMessage().lower()]
     assert missing, "an absent sibling went unlogged"
     # once per process, not once per call
-    hooks_module._load_memory_first_gate()
+    hooks_module._load_commit_reminder()
     assert len([r for r in caplog.records if "missing" in r.getMessage().lower()]) == 1
 
 
 # ------------------------------------------------------------------------- healthy: loads
 def test_a_healthy_sibling_loads_and_is_cached(hooks_module, tmp_path):
-    _stage_sibling(hooks_module, tmp_path, "memory_first_gate.py", HEALTHY_MEMORY_FIRST_GATE_SOURCE)
+    _stage_sibling(hooks_module, tmp_path, "commit_reminder.py", HEALTHY_COMMIT_REMINDER_SOURCE)
 
-    first = hooks_module._load_memory_first_gate()
-    second = hooks_module._load_memory_first_gate()
+    first = hooks_module._load_commit_reminder()
+    second = hooks_module._load_commit_reminder()
 
     assert first is not None
     assert first.LOADED is True

@@ -71,7 +71,7 @@ def references_without_conditions(lines: List[str], skill_name: str) -> List[str
     return bad
 
 
-# G1 gotchas rule: `## Gotchas` heading (the `(?:\d+\.\s+)?` accepts ai-raccoon-memory's
+# G1 gotchas rule: `## Gotchas` heading (the `(?:\d+\.\s+)?` accepts a numbered one,
 # `## 6. Gotchas`) or the one-line "no environment-specific gotchas known" note.
 GOTCHAS_RE = re.compile(r"^##\s+(?:\d+\.\s+)?Gotchas\b", re.MULTILINE)
 NO_GOTCHAS_NOTE_RE = re.compile(r"no environment-specific gotchas known", re.IGNORECASE)

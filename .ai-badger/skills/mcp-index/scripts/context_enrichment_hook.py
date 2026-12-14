@@ -10,8 +10,8 @@ Telemetry lands under the same `ai_badger_hooks/mcp_retrieval` component the Her
 writes (docs/retrieval.md §6), so an audit record reads the same regardless of which agent
 produced it.
 
-Silent (exit 0, no output) when: no prompt, a harness-injected turn (the memory skill's
-`injected_turn`), the retrieval modules did not land, no index, nothing clears the coverage gate,
+Silent (exit 0, no output) when: no prompt, a harness-injected turn (see
+`injected_turn.py`), the retrieval modules did not land, no index, nothing clears the coverage gate,
 or any internal error — a broken hook must never block a prompt.
 """
 from __future__ import annotations
@@ -41,11 +41,9 @@ COMPONENT = "ai_badger_hooks/mcp_retrieval"
 # ai_badger_hooks.py's own MCP_MATCHER_MODULE_NAME lazy sibling-import.
 CONTEXT_ENRICHMENT_MODULE_NAME = "ai_badger_context_enrichment"
 
-# The memory skill's injected-turn predicate, from the sibling `ai-raccoon-memory` skill: the
-# framework and a scaffold share the `skills/<name>/scripts/` layout. Absent, nothing is skipped.
-MEMORY_CONTEXT_PATH = (Path(__file__).resolve().parents[2]
-                       / "ai-raccoon-memory" / "scripts" / "memory_context.py")
-MEMORY_CONTEXT_MODULE_NAME = "ai_badger_enrichment_memory_context"
+# The injected-turn predicate beside this hook. Absent (a partial scaffold), nothing is skipped.
+INJECTED_TURN_PATH = Path(__file__).resolve().parent / "injected_turn.py"
+INJECTED_TURN_MODULE_NAME = "ai_badger_injected_turn"
 
 
 def _load_context_enrichment() -> Optional[Any]:
@@ -75,12 +73,11 @@ def _load_context_enrichment() -> Optional[Any]:
     return module
 
 
-def _load_memory_context() -> Optional[Any]:
-    """The sibling memory_context module, or None when that skill is absent or predates the
-    injected-turn predicate."""
+def _load_injected_turn() -> Optional[Any]:
+    """The sibling injected_turn module, or None when it is absent."""
     try:
-        spec = importlib.util.spec_from_file_location(MEMORY_CONTEXT_MODULE_NAME,
-                                                      MEMORY_CONTEXT_PATH)
+        spec = importlib.util.spec_from_file_location(INJECTED_TURN_MODULE_NAME,
+                                                      INJECTED_TURN_PATH)
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
     except Exception:  # pylint: disable=broad-exception-caught
@@ -141,12 +138,12 @@ def main() -> int:
     payload = json.load(sys.stdin)
     _PAYLOAD.update(payload)
     prompt = payload.get("prompt", "")
-    memory_context = _load_memory_context()
-    if prompt and memory_context is not None:
-        if memory_context.injected_turn(prompt):
+    injected = _load_injected_turn()
+    if prompt and injected is not None:
+        if injected.injected_turn(prompt):
             _debug("skip", reason="injected_turn")
             return 0
-        prompt = memory_context.without_reminders(prompt)
+        prompt = injected.without_reminders(prompt)
     context_enrichment = _load_context_enrichment()
     if context_enrichment is None:
         _debug("skip", reason="matcher_unavailable")

@@ -257,30 +257,6 @@ def test_ambiguous_glob_fallback_refuses_naming_candidates(tmp_path, load_script
         assert script in message
 
 
-# ------------------------------------------------------------ memory-first gate wiring
-def test_copilot_pre_tool_use_wires_the_gate(tmp_path, load_script, root):
-    """Real framework: the gate lands in .github/hooks/ai-badger-hooks.json with the
-    Copilot-cased matcher (runtime tool names are lowercase grep/bash)."""
-    adjust_hooks = load_script("features/copilot/adjustments/adjust_hooks.py")
-    target = tmp_path / "proj"
-    (target / ".ai-badger").mkdir(parents=True)
-
-    result = adjust_hooks.adjust(_context(root, target))
-
-    assert result["applied"]
-    hooks = json.loads(
-        (target / ".github" / "hooks" / "ai-badger-hooks.json").read_text(encoding="utf-8"))
-    gate = [h for h in hooks["hooks"]["preToolUse"]
-            if "memory_first_gate_hook.py" in h.get("bash", "")]
-    assert len(gate) == 1, gate
-    assert gate[0]["matcher"] == "grep|rg|Glob|bash", gate
-    assert _script_name(gate[0]["bash"]) == "memory_first_gate_hook.py", gate[0]["bash"]
-    # The folded recorder is the existing postToolUse query entry.
-    recorders = [h for h in hooks["hooks"]["postToolUse"]
-                 if "memory_first_gate_post_hook.py" in h.get("bash", "")]
-    assert len(recorders) == 1, recorders
-
-
 def test_copilot_matcher_override_wins_over_the_source_entry(tmp_path, load_script):
     """The manifest arm's `matcher` replaces the Claude-cased source matcher verbatim."""
     adjust_hooks = load_script("features/copilot/adjustments/adjust_hooks.py")
@@ -783,8 +759,6 @@ def test_a1_real_catalog_copilot_timeouts_are_unchanged(root, load_script, tmp_p
     assert result["applied"]
     hooks = json.loads(
         (target / ".github" / "hooks" / "ai-badger-hooks.json").read_text(encoding="utf-8"))
-    # memory_context_hook.py is the one source command declaring `timeout: 100`, carried on purpose.
     carried = {(_script_name(h["bash"]), h["timeoutSec"])
                for entries in hooks["hooks"].values() for h in entries}
-    assert {t for name, t in carried if name != "memory_context_hook.py"} == {10}, carried
-    assert {t for name, t in carried if name == "memory_context_hook.py"} == {100}, carried
+    assert {t for _, t in carried} == {10}, carried

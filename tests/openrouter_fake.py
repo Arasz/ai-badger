@@ -21,7 +21,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
-from memory_context_support import FAKE_CEILING_SECONDS, LOOPBACK
+FAKE_CEILING_SECONDS = 20
+LOOPBACK = "127.0.0.1"
 
 CHAT_PATH = "/api/v1/chat/completions"
 DECISIONS_PATH = "/api/alpha/decisions"

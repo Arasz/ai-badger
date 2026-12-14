@@ -120,7 +120,7 @@ After the record above is written, also call `record_decision` in ai-raccoon whe
 scenario, outcome and reasoning, and cite the record in `sources` (`uri`: its path,
 `description`: a few words). Use the `/task` id as the taskId; with no task id, skip this step. The project's own
 record stays the primary one (ADR-0047). The ai-raccoon copy only makes the decision searchable
-by task. The `ai-raccoon-memory` skill gives the ids, the order and the recovery rule. When
+by task. Take the ids and the order from the decision tools' own descriptions. When
 ai-raccoon is not available, skip this step.
 
 ## Step 3 — Content and status

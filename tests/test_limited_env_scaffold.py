@@ -8,7 +8,7 @@ import pytest
 
 from scaffold_helpers import _config
 
-HOOK_SKILLS = ["task", "prompt-markers", "ai-raccoon-memory", "git-work"]
+HOOK_SKILLS = ["task", "prompt-markers", "git-work"]
 
 
 def _commands_in_hooks(path: Path) -> list[str]:
@@ -74,7 +74,7 @@ def test_limited_env_does_not_add_ai_badger_hook_registrations(
 def test_limited_env_delivers_instruction_boundary(make_scaffolder):
     scaffolder = make_scaffolder(
         config=_config(stacks=["limited-env"], agents=["claude"]),
-        skills=HOOK_SKILLS + ["evidence-first-research", "get-raw-text-search",
+        skills=HOOK_SKILLS + ["evidence-first-research",
                              "artifact-verification"])
 
     scaffolder.run(generated_at="2026-10-21T00:00:00Z")
@@ -96,7 +96,6 @@ def test_limited_env_delivers_instruction_boundary(make_scaffolder):
     assert "no prompt hook injects" in marker_extension.read_text(encoding="utf-8")
     extension_expectations = {
         "evidence-first-research": "If memory search is unavailable",
-        "get-raw-text-search": "Use the `rg` or other permitted search command directly",
         "artifact-verification": "Use visible, permitted commands",
     }
     for skill, expected in extension_expectations.items():
@@ -150,7 +149,7 @@ def test_limited_env_preserves_third_party_claude_hook_when_removing_owned_hook(
     ("agent", "relative", "owned", "unrelated"),
     [
         ("codex", ".codex/hooks.json",
-         "env AI_BADGER_CODEX_HOOK=1 python hooks/ai-raccoon-memory/scripts/memory_first_gate_hook.py",
+         "env AI_BADGER_CODEX_HOOK=1 python hooks/codex_memory_first_gate_hook.py",
          "third-party codex hook"),
     ],
 )

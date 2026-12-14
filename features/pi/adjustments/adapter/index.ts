@@ -48,13 +48,6 @@ import {
   splitMailCard,
 } from "./hook-bridge.ts";
 import {
-  capturedHashes,
-  formatMemStatus,
-  isRawSearchFetch,
-  readRawFetchOutcome,
-  searchedPatterns,
-} from "./mem-status.ts";
-import {
   advanceAllowed,
   compactingActive,
   decideTick,
@@ -366,33 +359,6 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   /** The gate's model-side context, stashed per tool call until that call's result carries
    * it. A blocked call never gets a result, so nothing is stashed for it. */
   const gateContext = new Map<string, string[]>();
-  /** The memory-first gate's counters for this session: the patterns it searched, the raw
-   * handles it captured for them, and the ones the agent fetched back. The footer shows all
-   * three — a capture nobody fetches is cost without use, and a search the gate answered
-   * without a capture is the gate's work too. */
-  const memStatus = {
-    searched: new Set<string>(),
-    captured: new Set<string>(),
-    fetched: new Set<string>(),
-  };
-  /** Writes the gate's footer segment; a session with no search shows no status at all. */
-  const publishMemStatus = (ctx: ExtensionContext): void => {
-    try {
-      const searched = memStatus.searched.size;
-      ctx.ui?.setStatus?.(
-        "mem",
-        searched > 0
-          ? formatMemStatus({
-              searched,
-              captured: memStatus.captured.size,
-              fetched: memStatus.fetched.size,
-            })
-          : undefined,
-      );
-    } catch {
-      // The footer is cosmetic: never let it break the gate.
-    }
-  };
   // Away mode lives here because pi has no API letting one extension answer another's dialog:
   // the confirm this adapter raises can only be pre-empted by this adapter.
   const away = createAwayState(process.env);
@@ -668,12 +634,6 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
       ctx,
     );
     const resolution = resolve(outcomes, { armed: away.armed(), hasUI: ctx.hasUI });
-    // The memory-first gate's counters: the patterns it searched for on this call, and the
-    // raw handles it captured for them. The fetch counter waits for the call to run — a
-    // denied or declined retrieval fetched nothing.
-    for (const pattern of searchedPatterns(resolution.context)) memStatus.searched.add(pattern);
-    for (const hash of capturedHashes(resolution.context)) memStatus.captured.add(hash);
-    publishMemStatus(ctx);
     for (const notice of resolution.notices) ctx.ui.notify(notice, "warning");
     if (resolution.action === "block") {
       return { block: true, reason: resolution.reason ?? "blocked by an ai-badger hook gate" };
@@ -706,19 +666,6 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   });
 
   pi.on("tool_result", async (event, ctx) => {
-    // The fetch counter: the call ran, so the raw result was fetched. Only a ready answer
-    // counts, and only once per handle — a `pending` answer is the skill's cue to retry, and
-    // reading one handle twice fetched one result.
-    if (event.toolName === "bash") {
-      const command = (event.input as { command?: unknown } | undefined)?.command;
-      if (typeof command === "string" && isRawSearchFetch(command)) {
-        const outcome = readRawFetchOutcome(event.content);
-        if (outcome?.ready && outcome.hash && memStatus.captured.has(outcome.hash)) {
-          memStatus.fetched.add(outcome.hash);
-        }
-        publishMemStatus(ctx);
-      }
-    }
     const outcomes = await postHookOutcomes(
       {
         toolName: event.toolName,
@@ -767,10 +714,6 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   pi.on("session_start", (_event, ctx) => {
     // The gate's counters are per session: a rebind (/new, /resume, /fork, /clone)
     // re-fires this handler, and the new session must not inherit the old one's numbers.
-    memStatus.searched.clear();
-    memStatus.captured.clear();
-    memStatus.fetched.clear();
-    publishMemStatus(ctx);
     if (busTimer !== null) {
       try {
         busDeps.clearInterval(busTimer);

@@ -37,11 +37,6 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/skills/git-work/scripts/git_internals_guard.py\""
-          },
-          {
-            "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/features/codex/adjustments/memory_first_gate_codex_hook.py\" \"${PLUGIN_ROOT}/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py\"",
-            "timeout": 10
           }
         ]
       },
@@ -50,18 +45,6 @@
           {
             "type": "command",
             "command": "python3 \"${PLUGIN_ROOT}/features/codex/adjustments/auto_wm_hook.py\" \"${PLUGIN_ROOT}/skills/auto-wm/hooks/awm_gate.py\"",
-            "timeout": 10
-          }
-        ]
-      }
-    ],
-    "PostToolUse": [
-      {
-        "matcher": "^(mcp__.+__)?query$",
-        "hooks": [
-          {
-            "type": "command",
-            "command": "python3 \"${PLUGIN_ROOT}/features/codex/adjustments/memory_first_gate_post_hook.py\" \"${PLUGIN_ROOT}/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py\"",
             "timeout": 10
           }
         ]

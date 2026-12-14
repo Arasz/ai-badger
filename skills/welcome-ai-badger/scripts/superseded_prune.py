@@ -15,7 +15,10 @@ from scaffold_context import ScaffoldContext
 
 # Flat `.ai-badger/hooks/` copies of scripts the framework retired or moved into a skill's
 # scripts/. No manifest entry records them, so `prune` cannot see them; nothing runs them.
-RETIRED_HOOK_COPIES = ("memory_grade.py", "memory_grade_hook.py")
+RETIRED_HOOK_COPIES = (
+    "memory_grade.py", "memory_grade_hook.py",
+    "codex_memory_first_gate_hook.py", "codex_memory_first_gate_post_hook.py",
+)
 
 
 class SupersededPrune:
@@ -101,7 +104,7 @@ class SupersededPrune:
             return f"declined in config.exclude.{feature}"
         if bl.is_orphaned(entry, bl.delivering_stacks(self.ctx.config)):
             return f"stack '{entry.get('stack')}' is no longer in config.stacks"
-        if feature in bl.EXCLUDABLE_FEATURES and source and not (self.ctx.root / source).exists():
+        if feature in bl.EXCLUDABLE_FEATURES and source and not bl.has_source_files(self.ctx.root / source):
             return "no longer in the framework catalog"
         return None
 
