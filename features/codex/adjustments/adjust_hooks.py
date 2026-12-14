@@ -139,4 +139,4 @@ def adjust(context: dict[str, Any]) -> dict[str, Any]:
     if not dst.exists() or dst.read_text() != new:
         dst.write_text(new, encoding='utf-8')
     return {'applied': True, 'files': [],
-            'notes': 'Codex hooks require project trust and /hooks review; prompt markers, Git health, Bash Git storage guard, memory-first PreToolUse gate, its PostToolUse memory-search credit observer, and native auto-wm approval/context adapters are wired; unsupported hooks remain unported'}
+            'notes': 'Codex hooks require project trust and /hooks review; prompt markers, Git health, Bash Git storage guard, and native auto-wm approval/context adapters are wired; unsupported hooks remain unported'}

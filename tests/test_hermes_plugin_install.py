@@ -437,7 +437,7 @@ def test_every_lazily_loaded_sibling_is_copied_beside_the_plugin(root, load_scri
     # and never reaches the plugin dir, which is the gap worth catching.
     #
     # The .ai-badger/hooks/ copy is deliberately narrower, not a second copy of this set:
-    # follow_through.py and learned_skills_sync.py ship to the plugin dir only. Asserting
+    # learned_skills_sync.py ships to the plugin dir only. Asserting
     # parity there would be asserting an equivalence the scaffolder does not claim.
     shipped = (set(adjust_hooks.USER_PLUGINS)
                | {name for _, name in adjust_hooks.SHARED_SKILL_MODULES}

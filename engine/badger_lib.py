@@ -1164,10 +1164,12 @@ def is_orphaned(entry: Dict[str, Any], delivering: List[str]) -> bool:
 
 
 def has_source_files(path: Path) -> bool:
-    """True for a source file, or a directory holding more than leftover bytecode."""
+    """True for a source file, or a directory holding more than build or OS artefacts."""
     if path.is_file():
         return True
-    return any(found.is_file() and "__pycache__" not in found.parts for found in path.rglob("*"))
+    return any(found.is_file() and not any(
+        _matches_exclude(part, ARTEFACT_EXCLUDE_PATTERNS)
+        for part in found.relative_to(path).parts) for found in path.rglob("*"))
 
 
 def is_vendored_packet(path: Path) -> bool:

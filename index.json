@@ -694,10 +694,6 @@
           "path": "features/common/hooks/debug_log.py"
         },
         {
-          "name": "follow_through",
-          "path": "features/common/hooks/follow_through.py"
-        },
-        {
           "name": "grounded_feedback",
           "path": "features/common/hooks/grounded_feedback.py"
         },

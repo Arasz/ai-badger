@@ -25,12 +25,12 @@ from typing import Any, Dict, List
 PROJECT_HOOKS = ("ai_badger_hooks.py", "mcp_index_hook.py", "debug_log.py",
                  "badger_store.py", "grounded_feedback.py", "hermes_isolation.py")
 USER_PLUGINS = ("ai_badger_hooks.py", "learned_skills_sync.py", "debug_log.py",
-                "badger_store.py", "follow_through.py", "grounded_feedback.py",
+                "badger_store.py", "grounded_feedback.py",
                 "hermes_isolation.py")
 
 # Files that live under a skill's own scripts/ dir, not features/common/hooks/, but must
 # still land beside ai_badger_hooks.py in both destinations so its lazy sibling-import
-# (_load_commit_reminder/_load_impact_estimator/_load_memory_first_gate)
+# (_load_commit_reminder/_load_impact_estimator)
 # finds them post-copy.
 SHARED_SKILL_MODULES = (
     ("commit-reminder", "commit_reminder.py"),
@@ -45,6 +45,7 @@ SHARED_SKILL_MODULES = (
 # 2026-08-11, is the first member; the knowledge-graph export module, removed with its
 # MCP server, the second).
 REMOVED_MODULES = (
+    "follow_through.py",
     "memory_grade.py", "export_semantica_graph.py", "memory_first_gate.py", "memory_context.py",
     "openrouter_client.py", "query_pipeline.py", "model_groups.py",
 )

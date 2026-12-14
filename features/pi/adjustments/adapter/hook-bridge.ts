@@ -54,7 +54,7 @@ export interface Resolution {
 }
 
 /** The PostToolUse payload: the five pre keys plus the result as a document, under
- * Claude's `tool_response` and the `response` the memory grade hook reads. The shipped
+ * Claude's `tool_response` and `response`. The shipped
  * post hooks read it as a dict, so it is always one. */
 export interface ClaudePostHookPayload extends ClaudeHookPayload<"PostToolUse"> {
   hook_event_name: "PostToolUse";
@@ -90,7 +90,7 @@ export function preToolUseCommands(hooksJson: unknown): HookCommand[] {
 }
 
 /**
- * The PostToolUse entries (marker recorders, memory telemetry, guards) from the same
+ * The PostToolUse entries (marker recorders, guards) from the same
  * hooks.json, in file order. Advisory scripts — run for their side effects, never parsed
  * for decisions.
  */
@@ -431,8 +431,6 @@ export interface AgentStartInjection {
 
 export const AI_BADGER_CUSTOM_TYPE = "ai-badger";
 
-/** The custom type of a gate-delivered memory context: agent-side only, never rendered. */
-export const MEMORY_CONTEXT_CUSTOM_TYPE = "ai-badger-memory";
 
 /** One mail envelope as the python delivery prints it into outcome.content:
  * `{sender: {sessionId, projectId}, content, timestamp}` — a shape guard:

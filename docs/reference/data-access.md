@@ -17,8 +17,6 @@ the design is in [ADR-0034](../adr/0034-third-party-egress-is-opt-in-and-lockabl
 
 | Surface | What leaves | Destination | Default | Control |
 |---|---|---|---|---|
-| Per-prompt memory context, pipeline mode (`ai-raccoon-memory`) | the gated prompt; up to 48 memory **and source-code** excerpts (500 chars each) with their paths | OpenRouter chat completions (planner) and `/api/alpha/decisions` (`typesafe/jev-1.13`) | **off** | `AI_BADGER_ALLOW_THIRD_PARTY=1` + `OPENROUTER_API_KEY`; under a `dataPolicy` lock only if every lock's `allowHosts` lists `openrouter.ai`; a set `AI_BADGER_PROJECT_ID` must match the cwd's |
-| Per-prompt memory context, single search | nothing beyond the machine (stdio to the local `ai-raccoon` proxy) | local | on | `AI_BADGER_MEMORY_CONTEXT=0` turns the hook off |
 | Project-id lookup/registration (installing `welcome-ai-badger`, `den-refresh`) | the project id and the repo basename | the local `ai-raccoon` CLI/server | on for the installing scaffold and every den-refresh | off via `AI_BADGER_RACCOON_REGISTER=0`; a `--no-install` scaffold never calls |
 | Jev advisory (`task-decomposition/scripts/jev_choice.py`) | plan step goals, instructions, acceptance criteria, files, verifier | OpenRouter decisions, or `AI_BADGER_JEV_ENDPOINT` | **off** | `AI_BADGER_JEV=1` + `_TIER=1`/`_WAVES=1`; a non-loopback endpoint also needs the opt-in and, under a lock, an `allowHosts` entry for its host |
 | pi subagents by `level:` | the whole delegated task | the model `.ai-badger/model-groups.json` resolves (shipped defaults use `openrouter/*`; project pins can name any provider) | on for pi projects | pi's own provider config; **not governed by the opt-in** |
@@ -78,15 +76,8 @@ directory, so a host that reports the physical working directory still sees a lo
 symlinked checkout. A nested project or an in-tree worktree under a locked directory stays
 locked. A config without `dataPolicy` leaves the decision to `AI_BADGER_ALLOW_THIRD_PARTY`.
 
-When you opted in and a lock refuses egress, the memory hook writes one line per process to
-`~/.ai-badger/hook-errors.log` (a Hermes warning under Hermes) naming the lock that refused, never
-the prompt, a host or an allowlist entry: `memory_context.egress-refused <path>: <cause>`. The
-cause says why: `dataPolicy` (a plain lock), `dataPolicy (allowHosts invalid at entry #<i>: list
-ignored)` (0-based; also `duplicate`, `missing`, `not a list`, `mode invalid`, `unknown key`), or
-`unreadable:invalid-json|too-large|io|not-object`. An opted-in refusal with no lock behind it logs
-`memory_context.egress-refused bad-base`. Without the opt-in a refusal is the normal default and
-is not logged. The Jev advisory's `locked` reason says the same thing: no `allowHosts`, a voided
-list, or the host missing from the list of the named config.
+The Jev advisory's `locked` reason names why a lock refused: a plain lock, no `allowHosts`, a
+voided list, or the host missing from the list of the named config.
 
 Re-running `welcome-ai-badger` keeps an existing `dataPolicy`. Scaffolders older than 0.185.0
 reject a config containing it, so upgrade ai-badger before committing it.
@@ -119,16 +110,6 @@ without the developer's opt-in.
   `"local-only"`, with a note that the allowlist was dropped. Scaffolders older than 0.186.0
   reject the object form; the 0.185.0 runtime reads it as a full lock.
 
-### `AI_BADGER_PROJECT_ID` must match the working directory
-
-When `AI_BADGER_PROJECT_ID` is set (and not blank), the memory pipeline runs only if it equals
-the project id found by walking up from the working directory (`.ai-badger/project-id`). A
-mismatch, or no id on the walk, leaves the single local search. This stops an exported id from
-pulling a locked project's memory into a third-party request made from an unlocked directory.
-When you opted in, the refusal is logged once as `memory_context.project-id-mismatch: <why>`,
-where `<why>` is `differs`, `no-file`, `unreadable` or `store-unavailable`; the ids and the
-prompt are never logged.
-
 ## Corporate proxy: `HTTPS_PROXY`
 
 A non-loopback `https` request goes through the proxy named in the environment, as a `CONNECT`
@@ -151,12 +132,7 @@ inside the tunnel. A TLS-inspecting proxy, by design, sees both.
 - The target's TLS certificate is verified through the tunnel. A TLS-inspecting proxy's CA must
   be trusted by Python's default context, which reads `SSL_CERT_FILE` / `SSL_CERT_DIR` (INFERRED;
   not measured against a real corporate proxy).
-- When you opted in, a proxy problem is logged once per process to
-  `~/.ai-badger/hook-errors.log` with a fixed token and never the proxy value:
-  `memory_context.proxy-refused: malformed`, `: unsupported` (credentials or a non-http scheme),
-  `: connect-<status>` (the proxy answered the `CONNECT` with, say, `407`: configure proxy
-  authentication outside ai-badger or exempt the host), or `: tls-verify` (the inspecting proxy's
-  CA is not trusted). The Jev advisory reports `proxy-malformed` / `proxy-unsupported` as an
+- The Jev advisory reports `proxy-malformed` / `proxy-unsupported` as an
   `off` refusal and does not retry; a runtime proxy fault (`connect-<status>`, `tls-verify`)
   appears in its `ok` output under `proxy_faults`.
 
@@ -198,12 +174,6 @@ Three findings shape these options:
 
 Wire compatibility with `jev_choice.py` has not been run yet. The research record's "Still open"
 list gives the evaluation that settles it.
-
-The memory planner still uses OpenRouter HTTP. Its resolved pin must have the `openrouter/`
-prefix and a `vendor/model` suffix. Native pins fall back before any planner HTTP call.
-`AI_BADGER_MEMORY_CONTEXT_PLANNER_MODEL` keeps the legacy `vendor/model` override, with an
-optional `openrouter/` prefix; nested paths and native punctuation such as `:` or `@` are refused.
-Two-segment overrides remain ambiguous by design for compatibility.
 
 ## Not governed by `AI_BADGER_ALLOW_THIRD_PARTY`
 

@@ -309,6 +309,7 @@ class TestARemovedSkillTakesItsDirectory:
         leftover = tmp_path / source / "scripts" / "__pycache__"
         leftover.mkdir(parents=True)
         (leftover / "x.cpython-311.pyc").write_bytes(b"0")
+        (leftover.parent / ".DS_Store").write_bytes(b"0")
         ctx = SimpleNamespace(root=tmp_path, config=_config(stacks=["python"]), excluded={})
         entry = _entry("common", source, ".ai-badger/skills/gone", feature="skills", name="gone")
 

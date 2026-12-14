@@ -334,12 +334,9 @@ def test_ai_raccoon_tools_json_carries_one_curated_intent_per_live_tool(root, lo
 
 
 def _decisions_section(root) -> str:
-    """The ai-raccoon-memory skill's '## Decisions' section, up to the next level-2 heading."""
-    body = (root / "features" / "common" / "skills" / "ai-raccoon-memory" / "SKILL.md").read_text(
-        encoding="utf-8")
-    match = re.search(r"^## (?:\d+\. )?Decisions\b.*?(?=^## |\Z)", body, re.M | re.S)
-    assert match, "ai-raccoon-memory SKILL.md has no '## Decisions' section"
-    return match.group(0)
+    """The decision-record skill's ai-raccoon reference."""
+    return (root / "features" / "common" / "skills" / "decision-record" / "references"
+            / "ai-raccoon-decisions.md").read_text(encoding="utf-8")
 
 
 def _raccoon_tools(root) -> list[dict]:
@@ -380,3 +377,38 @@ def test_decisions_meta_description_mentions_decisions(root):
                       .read_text(encoding="utf-8"))
 
     assert "decision" in meta["description"].lower()
+
+
+def test_decisions_skill_section_names_where_each_id_comes_from(root):
+    """taskId from the /task tracker, the session's sessionId, a fresh UUID requestId."""
+    section = _decisions_section(root)
+
+    assert "taskId" in section and "/task" in section
+    assert "sessionId" in section
+    assert "requestId" in section and "UUID" in section
+
+
+def test_decisions_skill_section_registers_the_task_before_recording(root):
+    """register_decision_task is introduced before record_decision; query_decisions reads back."""
+    section = _decisions_section(root)
+
+    assert "register_decision_task" in section and "record_decision" in section
+    assert section.index("register_decision_task") < section.index("record_decision")
+    assert "query_decisions" in section
+
+
+def test_decisions_skill_section_carries_the_recovery_rule(root):
+    """On a rejected reply: do not retry, verify with the CLI, reuse the same requestId."""
+    section = _decisions_section(root)
+
+    assert "do not retry" in section.lower()
+    assert "racmem decisions" in section
+    assert "same requestId" in section
+
+
+def test_decisions_skill_section_has_a_worked_example_with_every_id(root):
+    """One fenced example passes projectId, taskId, sessionId and requestId together."""
+    blocks = re.findall(r"```.*?```", _decisions_section(root), re.S)
+
+    assert any(all(key in block for key in ("projectId", "taskId", "sessionId", "requestId"))
+               for block in blocks), "no worked example carries all four ids"

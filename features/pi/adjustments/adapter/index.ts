@@ -1,7 +1,7 @@
 /**
  * ai-badger hooks adapter for pi: runs the project's Claude-shaped PreToolUse gates before
  * every tool call and maps their decision back onto pi's `{ block, reason }` contract, and
- * runs the PostToolUse entries (marker recorders, memory telemetry, reminders) after every
+ * runs the PostToolUse entries (marker recorders, reminders) after every
  * tool result — advisory only: their `additionalContext` is appended to the result and a
  * `systemMessage` from either arm is shown to the user. Both arms read the project's
  * `.ai-badger/hooks/hooks.json` at event time; both carry the same session id, because the
@@ -646,9 +646,8 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
       if (!approved) return { block: true, reason: resolution.reason ?? "declined" };
     }
 
-    // The gate's memory result rides the tool result (ADR-0045): the model reads it in the
-    // same turn, and the user channel stays the user's. A user-role message would make the
-    // model read the memory result as something the user said, and would cost an LLM call.
+    // A pre-hook's context rides the tool result: the model reads it in the same turn, and the
+    // user channel stays the user's.
     const callId = (event as { toolCallId?: string }).toolCallId;
     if (callId) {
       for (const context of resolution.context) {

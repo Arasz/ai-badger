@@ -314,12 +314,6 @@ def reset_session_hints() -> None:
     _session_hints_shown.clear()
 
 
-# ---------------------------------------------------------------------------
-# Memory-first gate — the shared module decides; searched patterns persist per
-# project id (gate.project_id(cwd)) in the same store the Claude/Copilot hooks use,
-# and nothing clears them on session start.
-# ---------------------------------------------------------------------------
-
 HERMES_ISOLATION_MODULE_NAME = "ai_badger_hermes_isolation"
 
 
@@ -330,7 +324,7 @@ def _load_hermes_isolation():
 
 # ---------------------------------------------------------------------------
 # Git-internals guard — the rule and its Hermes name/arg map live in the sibling
-# module, the way the memory gate's build_decision("hermes", ...) does.
+# module, like every other lazily loaded sibling here.
 # ---------------------------------------------------------------------------
 
 GIT_INTERNALS_GUARD_MODULE_NAME = "git_internals_guard"
@@ -548,10 +542,6 @@ def _record_tool_index_check(project, tool_name: str, index: dict[str, Any]) -> 
     _debug(_MCP_RETRIEVAL_COMPONENT, "server_unindexed", project=project,
            **{_KEY_TOOL: tool_name})
 
-
-# ---------------------------------------------------------------------------
-# Memory context — the per-prompt ai-raccoon search, CLI sessions only
-# ---------------------------------------------------------------------------
 
 # ---------------------------------------------------------------------------
 # Context enrichment — equivalent to Claude's UserPromptSubmit hook
