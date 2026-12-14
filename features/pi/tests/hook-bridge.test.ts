@@ -348,7 +348,7 @@ describe("a gate's systemMessage reaches the UI next to its decision", () => {
   });
 });
 
-describe("the memory-first gate's quiet decision", () => {
+describe("a quiet pre-hook decision", () => {
   const quiet = {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",
@@ -684,25 +684,6 @@ describe("parseDeliveryStdout extracts the aiBadgerBus summary alongside the mai
       }),
     );
     expect(out).toEqual({ kind: "context", content: "m" });
-  });
-});
-
-describe("the shipped PostToolUse matchers fire on the MCP names pi delivers", () => {
-  // The framework's own hooks.json, read from this repo; a mirror without it skips loudly.
-  const source = join(import.meta.dir, "..", "..", "common", "hooks", "hooks.json");
-  const present = existsSync(source);
-  const shipped = present ? postToolUseCommands(JSON.parse(readFileSync(source, "utf-8"))) : [];
-  const fired = (tool: string) => postCommandsForTool(shipped, tool).join("\n");
-
-  test.skipIf(!present)("query fires the marker and the grade hook", () => {
-    for (const tool of ["mcp_ai-raccoon_query", "mcp__ai-raccoon__query"]) {
-      expect(fired(tool)).toContain("memory_first_gate_post_hook.py");
-      expect(fired(tool)).toContain("memory_grade_hook.py");
-    }
-  });
-
-  test.skipIf(!present)("a longer tool name from the same server fires nothing", () => {
-    expect(fired("mcp_ai-raccoon_query_extra")).toBe("");
   });
 });
 

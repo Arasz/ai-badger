@@ -367,7 +367,6 @@ def test_register_wires_the_arm_onto_pre_tool_call(hooks, guard):
 
     pre_tool = [cb for name, cb in ctx.hooks if name == "pre_tool_call"]
     assert hooks.pre_tool_call_git_internals_guard in pre_tool
-    assert hooks.pre_tool_call_memory_gate in pre_tool
 
 
 def test_the_manifest_names_this_method_for_hermes(load_script):

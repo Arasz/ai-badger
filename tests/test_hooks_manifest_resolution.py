@@ -533,39 +533,7 @@ def test_v18_a_command_with_no_plugin_root_path_is_a_gap(tmp_path, load_script):
     assert "CLAUDE_PLUGIN_ROOT" in gaps[0], gaps
 
 
-def test_v18_the_real_memory_context_arms_go_red_when_the_script_is_gone(root, load_script,
-                                                                         tmp_path):
-    validate = _load(load_script, "tooling/validate.py")
-    fw = tmp_path / "framework"
-    _copy_real_hooks(root, fw)
-    assert validate.hooks_manifest_unresolved(fw) == []
-    (fw / "features" / "common" / "skills" / "ai-raccoon-memory" / "scripts"
-     / "memory_context_hook.py").unlink()
-
-    gaps = validate.hooks_manifest_unresolved(fw)
-
-    assert len(gaps) == 2, gaps
-    assert all("'memory-context'" in g for g in gaps), gaps
-
-
 # ------------------------------------------------------------------------------------ V19
-
-
-def test_v19_the_hermes_memory_context_arm_goes_red_without_its_registration(root, load_script,
-                                                                            tmp_path):
-    validate = _load(load_script, "tooling/validate.py")
-    fw = tmp_path / "framework"
-    dst = _copy_real_hooks(root, fw)
-    entry = dst / "ai_badger_hooks.py"
-    line = 'ctx.register_hook("pre_llm_call", pre_llm_inject_context)'
-    text = entry.read_text(encoding="utf-8")
-    assert text.count(line) == 1
-    _write_text(entry, text.replace(line, "pass"))
-
-    gaps = validate.hooks_manifest_unresolved(fw)
-
-    assert any("'memory-context'" in g and "'hermes'" in g for g in gaps), gaps
-    assert all("pre_llm_call" in g for g in gaps), gaps
 
 
 # ------------------------------------------------------------------------------------ V11

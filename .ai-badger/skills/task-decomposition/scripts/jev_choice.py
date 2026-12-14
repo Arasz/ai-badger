@@ -112,9 +112,6 @@ _STATUS_KINDS = {400: "misrouted-refusal", 401: "auth", 402: "billing", 429: "ra
 
 # --------------------------------------------------------------------- budget
 
-# Ported from memory_context.py (`Budget`, ~20 stdlib-only lines) rather than vendoring that
-# whole module: it is a ~700-line prompt hook whose proxy session and sibling loading are
-# irrelevant here (DR9 owns this deliberate deviation from full-module vendoring).
 class Budget:
     """One wall-clock deadline; `child(s)` never outlives its parent."""
 

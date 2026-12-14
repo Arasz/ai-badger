@@ -16,11 +16,10 @@ SCRIPTS = {
     'prompt-markers/scripts/user_prompt_hook.py': ('UserPromptSubmit', None),
     'git-work/scripts/git_config_health_hook.py': ('SessionStart', 'startup|resume'),
     'git-work/scripts/git_internals_guard.py': ('PreToolUse', '^Bash$'),
-    'ai-raccoon-memory/scripts/memory_first_gate_hook.py': ('PreToolUse', '^Bash$'),
-    'ai-raccoon-memory/scripts/memory_first_gate_post_hook.py':
-        ('PostToolUse', '^(mcp__.+__)?query$'),
 }
 PREFIX = 'env AI_BADGER_CODEX_HOOK=1 '
+# Adapters earlier releases wired; still ours, so a re-scaffold removes them.
+RETIRED = ('hooks/codex_memory_first_gate_hook.py', 'hooks/codex_memory_first_gate_post_hook.py')
 RUNNER = (
     "import os,pathlib,runpy,sys; "
     "root=pathlib.Path(sys.argv[1]); "
@@ -38,7 +37,7 @@ RUNNER = (
 def _ours(handler: dict[str, Any]) -> bool:
     command = handler.get('command', '')
     return isinstance(command, str) and command.startswith(PREFIX) and any(
-        script in command for script in (*SCRIPTS, 'hooks/codex_auto_wm_hook.py'))
+        script in command for script in (*SCRIPTS, *RETIRED, 'hooks/codex_auto_wm_hook.py'))
 
 
 def _is_tool(framework_root: Path):
@@ -96,42 +95,18 @@ def adjust(context: dict[str, Any]) -> dict[str, Any]:
         hooks[event] = clean
     declined = set(context['config'].get('exclude', {}).get('skills', []))
     is_tool = _is_tool(context['framework_root'])
-    gate_adapter = context['target_dir'] / 'hooks/codex_memory_first_gate_post_hook.py'
-    pre_gate_adapter = context['target_dir'] / 'hooks/codex_memory_first_gate_hook.py'
-    if selected and 'ai-raccoon-memory/scripts/memory_first_gate_post_hook.py' in SCRIPTS:
-        adapter_source = (context['framework_root'] /
-                          'features/codex/adjustments/memory_first_gate_post_hook.py')
-        if adapter_source.is_file():
-            _copy_adapter(adapter_source, gate_adapter, context['target'])
-    if selected and 'ai-raccoon-memory/scripts/memory_first_gate_hook.py' in SCRIPTS:
-        adapter_source = (context['framework_root'] /
-                          'features/codex/adjustments/memory_first_gate_codex_hook.py')
-        if adapter_source.is_file():
-            _copy_adapter(adapter_source, pre_gate_adapter, context['target'])
     for script, (event, matcher) in (SCRIPTS.items() if selected else []):
         if script.split('/', maxsplit=1)[0] in declined:
             continue
-        is_credit_observer = script.endswith('memory_first_gate_post_hook.py')
-        is_memory_gate = script.endswith('memory_first_gate_hook.py')
-        shared_path = context['target_dir'] / 'skills' / script
-        if (is_credit_observer or is_memory_gate) and not shared_path.is_file():
-            continue
-        path = (gate_adapter if is_credit_observer else pre_gate_adapter if is_memory_gate
-                else context['target_dir'] / 'skills' / script)
-        if not path.is_file():
+        if not (context['target_dir'] / 'skills' / script).is_file():
             continue
         for group in incoming.get(event, []):
             handler = next((h for h in group.get('hooks', []) if script in h.get('command', '')), None)
             if handler is None:
                 continue
-            path_argument = ('hooks/codex_memory_first_gate_post_hook.py'
-                             if is_credit_observer else 'hooks/codex_memory_first_gate_hook.py'
-                             if is_memory_gate else f'skills/{script}')
             command = (PREFIX + 'python3 -I -c ' + shlex.quote(RUNNER) + ' '
                        + shlex.quote(str(context['target'].resolve())) + ' '
-                       + shlex.quote(path_argument))
-            if is_credit_observer or is_memory_gate:
-                command += ' ' + shlex.quote(str(shared_path.resolve()))
+                       + shlex.quote(f'skills/{script}'))
             delivered = {'type': 'command', 'command': command}
             if 'timeout' in handler:
                 delivered['timeout'] = handler['timeout']
@@ -164,4 +139,4 @@ def adjust(context: dict[str, Any]) -> dict[str, Any]:
     if not dst.exists() or dst.read_text() != new:
         dst.write_text(new, encoding='utf-8')
     return {'applied': True, 'files': [],
-            'notes': 'Codex hooks require project trust and /hooks review; prompt markers, Git health, Bash Git storage guard, memory-first PreToolUse gate, its PostToolUse memory-search credit observer, and native auto-wm approval/context adapters are wired; unsupported hooks remain unported'}
+            'notes': 'Codex hooks require project trust and /hooks review; prompt markers, Git health, Bash Git storage guard, and native auto-wm approval/context adapters are wired; unsupported hooks remain unported'}

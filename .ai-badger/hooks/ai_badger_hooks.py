@@ -9,7 +9,6 @@ Provides feature-parity with Claude Code hooks:
 - on_session_start: drift notice (Tier 1, ADR-0001 decision 5) + Hermes subagent-isolation notice
 - pre_llm_call: inject framework version context, usage hints, and MCP tool index recommendations
   + message-bus per-turn delivery
-- pre_tool_call: memory-first gate — block text search until the session consulted query
 - post_tool_call: log tool usage, index hit/miss metrics, and learned-skill sync
 - on_session_end: message-bus close is a no-op (D3); the cursor dies via the 4-day prune only
 
@@ -315,74 +314,6 @@ def reset_session_hints() -> None:
     _session_hints_shown.clear()
 
 
-# ---------------------------------------------------------------------------
-# Memory-first gate — the shared module decides; searched patterns persist per
-# project id (gate.project_id(cwd)) in the same store the Claude/Copilot hooks use,
-# and nothing clears them on session start.
-# ---------------------------------------------------------------------------
-
-MEMORY_FIRST_GATE_MODULE_NAME = "memory_first_gate"
-
-
-def _load_memory_first_gate() -> Optional[Any]:
-    """Import the sibling memory_first_gate module lazily; None when absent or broken.
-
-    An older scaffold without the module gets no gate at all — fail open, never
-    block a session because a sibling module is missing.
-    """
-    return _load_sibling_module(MEMORY_FIRST_GATE_MODULE_NAME, "memory_first_gate.py",
-                                "memory-first gate")
-
-
-def _gate_project() -> str:
-    """The project the gate keys state on; plugin callbacks carry no cwd."""
-    return _project_cwd("")
-
-
-def _is_query(tool_name: Any) -> bool:
-    """True for any naming spelling of the query tool; never matches other tools."""
-    if not isinstance(tool_name, str):
-        return False
-    name = tool_name
-    if name.startswith("mcp__"):
-        name = name[len("mcp__"):].split("__", 1)[-1]
-    if ":" in name:
-        name = name.rsplit(":", 1)[-1]
-    return name == "query"
-
-
-# Hermes post_tool_call statuses that mean the tool ran; anything else is a failed call.
-_OK_STATUSES = ("ok", "success", "")
-
-
-def _maybe_record_memory_consult(tool_name: str, args: Dict[str, Any], cwd: str,
-                                 session_id: Optional[str] = None, status: str = "ok") -> None:
-    """After a query call, record its query as searched for the project."""
-    if not _is_query(tool_name):
-        return
-    gate = _load_memory_first_gate()
-    if gate is not None:
-        gate.record_search(session_id)
-        gate.credit_search(gate.project_id(_project_cwd(cwd)), args or {},
-                           failed=str(status).lower() not in _OK_STATUSES)
-
-
-def pre_tool_call_memory_gate(tool_name: str = "", args: Optional[Dict[str, Any]] = None,
-                              task_id: Optional[str] = None, **_kwargs: Any) -> Optional[Dict[str, str]]:
-    """Block a text-search call until its patterns were memory-searched; a first sighting
-    searches and captures shell grep output for short-lived retrieval.
-
-    Returns a block decision, or None to allow; None when the gate module is missing.
-    """
-    gate = _load_memory_first_gate()
-    if gate is None:
-        return None
-    tool_name = tool_name or _kwargs.get("function_name") or ""
-    decision = gate.decide("hermes", tool_name, args or {}, _kwargs.get("session_id"),
-                           cwd=_gate_project())
-    return decision or None
-
-
 HERMES_ISOLATION_MODULE_NAME = "ai_badger_hermes_isolation"
 
 
@@ -393,7 +324,7 @@ def _load_hermes_isolation():
 
 # ---------------------------------------------------------------------------
 # Git-internals guard — the rule and its Hermes name/arg map live in the sibling
-# module, the way the memory gate's build_decision("hermes", ...) does.
+# module, like every other lazily loaded sibling here.
 # ---------------------------------------------------------------------------
 
 GIT_INTERNALS_GUARD_MODULE_NAME = "git_internals_guard"
@@ -613,59 +544,6 @@ def _record_tool_index_check(project, tool_name: str, index: dict[str, Any]) -> 
 
 
 # ---------------------------------------------------------------------------
-# Memory context — the per-prompt ai-raccoon search, CLI sessions only
-# ---------------------------------------------------------------------------
-
-MEMORY_CONTEXT_MODULE_NAME = "ai_badger_memory_context"
-MEMORY_CONTEXT_END = "(end of memory context)"
-# Hermes abandons a pre_llm_call callback after 30 s by default (hermes_cli/plugins_dispatch.py),
-# losing the whole turn's injection; the pipeline's stage limits must end first.
-MEMORY_CONTEXT_SECONDS = 25.0
-
-
-def _load_memory_context() -> Optional[Any]:
-    """Import the sibling memory_context module lazily; None when absent or broken."""
-    return _load_sibling_module(MEMORY_CONTEXT_MODULE_NAME, "memory_context.py",
-                                "memory context")
-
-
-def _memory_context_wanted(project: str, platform: Any) -> bool:
-    """True for a CLI session (Hermes's own `platform or "cli"` rule) in a project whose
-    nearest `.ai-badger/` carries the ai-raccoon-memory skill; declining the skill turns it off."""
-    if (platform or "cli") != "cli":
-        return False
-    for directory in (Path(project), *Path(project).parents):
-        badger = directory / ".ai-badger"
-        if badger.is_dir():
-            return (badger / "skills" / "ai-raccoon-memory").is_dir()
-    return False
-
-
-def _memory_context_failed(where: str) -> None:
-    """Warn about the exception being handled inside build(): its type and location only."""
-    exc_type, _, tb = sys.exc_info()
-    frames = traceback.extract_tb(tb) if tb else []
-    at = f"{Path(frames[-1].filename).name}:{frames[-1].lineno}" if frames else "unknown"
-    if exc_type is None:
-        logger.warning("memory context: %s", where)
-        _debug("ai_badger_hooks/memory_context", "notice", where=where)
-        return
-    name = exc_type.__name__
-    logger.warning("memory context failed in %s: %s at %s", where, name, at)
-    _debug("ai_badger_hooks/memory_context", "failed", where=where, error=name, at=at)
-
-
-def _memory_context_block(prompt: str, project: str, session_id: str) -> Optional[str]:
-    """The memory-context block for this prompt under the Hermes stage limits, or None."""
-    module = _load_memory_context()
-    if module is None:
-        return None
-    return module.build(prompt, project, session_id,
-                        limits=module.stage_limits(MEMORY_CONTEXT_SECONDS),
-                        on_error=_memory_context_failed)
-
-
-# ---------------------------------------------------------------------------
 # Context enrichment — equivalent to Claude's UserPromptSubmit hook
 # ---------------------------------------------------------------------------
 
@@ -684,7 +562,6 @@ def pre_llm_inject_context(
     - Hermes-specific usage hints (/usage, hermes insights, session_search)
     - MCP tool index recommendations (when .ai-badger/mcp-tools.json exists)
     - A pending commit-reminder nudge stashed by post_tool_observer, surfaced once
-    - The ai-raccoon memory context for the prompt, last, on CLI sessions only
     """
     parts: list[str] = []
     project = _project_cwd(cwd)
@@ -755,19 +632,6 @@ def pre_llm_inject_context(
 
     # Memory context — last, so the closing line (outside the pi-identical block) ends the
     # injected context that Hermes appends after the user's message.
-    if isinstance(prompt, str):
-        try:
-            block = None
-            if _memory_context_wanted(project, kwargs.get("platform")):
-                block = _memory_context_block(prompt, project,
-                                              str(kwargs.get("session_id") or ""))
-        except Exception as exc:  # pylint: disable=broad-exception-caught
-            logger.warning("memory context failed: %s", type(exc).__name__)
-            block = None
-        if block:
-            parts.append(block)
-            parts.append(MEMORY_CONTEXT_END)
-
     if not parts:
         return None
     return {"context": "\n".join(parts)}
@@ -998,34 +862,6 @@ def _maybe_remind_commit(tool_name: str, cwd: str) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Follow-through detection — passive implicit-feedback measurement.
-# Logic lives in the sibling follow_through.py module (lazy-loaded).
-# ---------------------------------------------------------------------------
-
-FOLLOW_THROUGH_MODULE_NAME = "ai_badger_follow_through"
-
-
-def _load_follow_through() -> Optional[Any]:
-    """Import the sibling follow_through module lazily; None when absent, or it's broken."""
-    return _load_sibling_module(FOLLOW_THROUGH_MODULE_NAME, "follow_through.py",
-                                "follow-through detection")
-
-
-def _stash_search_sources(tool_name: str, result: str, cwd: str) -> None:
-    """After query, stash results for follow-through correlation."""
-    ft = _load_follow_through()
-    if ft is not None:
-        ft.stash_search_sources(tool_name, result, cwd, debug_fn=_debug)
-
-
-def _maybe_record_follow_through(tool_name: str, result: str, cwd: str) -> None:
-    """After read_file, check for follow-through matches."""
-    ft = _load_follow_through()
-    if ft is not None:
-        ft.maybe_record_follow_through(tool_name, result, cwd, debug_fn=_debug)
-
-
-# ---------------------------------------------------------------------------
 # Message-bus delivery — the user-DB message bus (aib-user-db-message-bus).
 # Hermes payloads carry no cwd and no project identity: cwd is the process cwd at
 # callback time (see _project_cwd), projectId comes only from the store resolver
@@ -1158,22 +994,6 @@ def post_tool_observer(tool_name: str = "", result: str = "",
     except Exception:  # pylint: disable=broad-exception-caught
         logger.warning("grounded feedback stash failed", exc_info=True)
 
-    try:
-        _maybe_record_memory_consult(tool_name, args, cwd, session_id,
-                                     str(kwargs.get("status", "ok")))
-    except Exception:  # pylint: disable=broad-exception-caught
-        logger.warning("memory-first gate record failed", exc_info=True)
-
-    try:
-        _stash_search_sources(tool_name, result, cwd)
-    except Exception:  # pylint: disable=broad-exception-caught
-        logger.warning("follow-through stash failed", exc_info=True)
-
-    try:
-        _maybe_record_follow_through(tool_name, result, cwd)
-    except Exception:  # pylint: disable=broad-exception-caught
-        logger.warning("follow-through record failed", exc_info=True)
-
     # Log index hit/miss metrics if the index is available
     if tool_name:
         project = _project_cwd(cwd)
@@ -1202,7 +1022,6 @@ def register(ctx: Any) -> None:
         return
     ctx.register_hook("on_session_start", on_session_start_drift_notice)
     ctx.register_hook("pre_llm_call", pre_llm_inject_context)
-    ctx.register_hook("pre_tool_call", pre_tool_call_memory_gate)
     ctx.register_hook("pre_tool_call", pre_tool_call_git_internals_guard)
     ctx.register_hook("post_tool_call", post_tool_observer)
     ctx.register_hook("on_session_end", on_session_end_message_delivery)

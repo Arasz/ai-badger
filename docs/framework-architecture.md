@@ -159,12 +159,10 @@ tool-event families run on pi as well, through a TypeScript adapter that reads t
 
 | Hook | What it does when you did not ask |
 |---|---|
-| `memory-context` | Searches project memory for each user prompt and injects the matched excerpts ([ADR-0031](adr/0031-per-prompt-memory-context-through-the-ai-raccoon-proxy.md)) |
 | `context-enrichment` | Recommends MCP tools per turn out of the BM25 index ([ADR-0012](adr/0012-bm25-retrieval-with-a-falsifiable-eval.md)) |
 | `message-delivery` | Puts another session's mail in front of you at session start, every turn, and again at turn end |
 | `dispatch-gate` | Denies a subagent dispatch that names no model and whose persona has no lane |
 | `generated-file-guard` | Refuses a hand edit to a file the scaffold generated, and names the `features/` source to edit instead |
-| `memory-first-gate` | Blocks repo text search until the session has consulted memory ([ADR-0017](adr/0017-memory-first-gate.md)) |
 | `git-internals-guard`, `blast-radius-kill-guard` | Refuse the edit or the bare `kill` that damages a repo other lanes are working in |
 | `commit-reminder`, `test-run-economy` | Count what you are doing and say something when it crosses the line |
 | `grounded-feedback` | Carries a failed command's real output into your next correction turn |

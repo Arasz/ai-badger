@@ -4,11 +4,11 @@
 
 <!-- coderabbit-ai-generated-section:v1:cd586dd3736eda90c89ddc2dfde7553a50db10b06644f44bb593e1ab56c696df -->
 
-This page catalogs 54 skills — everything under `features/common/skills/` and
+This page catalogs 52 skills — everything under `features/common/skills/` and
 `features/claude/skills/`.
-53 live under `features/common/skills/` and split by the `scope:` each declares in its own
+51 live under `features/common/skills/` and split by the `scope:` each declares in its own
 `SKILL.md` frontmatter ([ADR-0018](adr/0018-where-the-skill-routing-declaration-lives.md)):
-**50 are `default`** and arrive in every scaffolded project without being asked for, and
+**48 are `default`** and arrive in every scaffolded project without being asked for, and
 **3 are `optIn`** — the sqlite pair, which stays out of the default set because it is specific
 to a SQLite-backed project ([ADR-0029](adr/0029-sqlite-skills-stay-opt-in.md)), and
 `run-manual-checklist`, which needs a project-owned checks file ([ADR-0050](adr/0050-manual-checks-are-project-owned.md)). Everything else
@@ -21,7 +21,7 @@ reach a Copilot or Hermes project.
 
 <!-- /coderabbit-ai-generated:v1 -->
 
-**These 54 are not the whole tree.** `features/*/skills/*/SKILL.md` matches **59** files:
+**These 52 are not the whole tree.** `features/*/skills/*/SKILL.md` matches **57** files:
 the 54 above plus 5 more that belong to a single stack and arrive only with it — the
 `dotnet-workload` gateway under
 `features/dotnet/skills/`, 2 under `features/hermes/skills/`, 1 under `features/mcp/skills/` and 1 under `features/github/skills/`.
@@ -155,7 +155,6 @@ names it (the sqlite pair and `run-manual-checklist`), **claude-only** when the 
 | [call-behaviorist](#call-behaviorist) | Off-by-default audit log for ai-badger's own hooks | default | by name |
 | [maintain-agent-instructions](#maintain-agent-instructions) | Reconcile CLAUDE.md/Copilot/Hermes instruction files against one model | default | by name (or CI) |
 | [mcp-index](#mcp-index) | Curate the MCP tool index a hook uses to recommend tools per turn | default | by name; feeds a `pre_llm_call` hook |
-| [ai-raccoon-memory](#ai-raccoon-memory) | Project memory server: search memory first, write durable facts with source paths, watch a docs directory | default | by name |
 | [browser-usage](#browser-usage) | Universal browser automation and manual E2E verification via Playwright MCP | default | by name |
 | [auto-wm](#auto-wm) | Auto-approve tool calls in partner/away mode | claude-only | by name (`/auto-wm`); installs a `PreToolUse` hook once enabled |
 | [documentation](#documentation) | Route to the documentation-workflow member that matches — scaffold the tree, update its documents, or migrate it wholesale | default | by name |
@@ -177,7 +176,6 @@ names it (the sqlite pair and `run-manual-checklist`), **claude-only** when the 
 | [scripts-tooling-refactor](#scripts-tooling-refactor) | Convert a `scripts/` directory into a tested, tooling-language-native layout | default | by name |
 | [worktree-agent-isolation](#worktree-agent-isolation) | Give each parallel agent its own git worktree and integrate via PRs | default | by name |
 | [pre-push-gate-debugging](#pre-push-gate-debugging) | Debug a blocked pre-push quality gate one lane at a time | default | by name |
-| [get-raw-text-search](#get-raw-text-search) | Retrieve the raw output of an asynchronous memory-first text-search capture by pattern or pattern hash | default | by name |
 | [sqlite-schema-review](#sqlite-schema-review) | Review SQLite DDL and migrations against scratch-database evidence | opt-in | by name |
 | [run-manual-checklist](#run-manual-checklist) | Hand-verify a live build against the project's own checks file, with scripts that validate and summarise the run | opt-in | by name |
 | [sqlite-bank-space-diagnosis](#sqlite-bank-space-diagnosis) | Diagnose a bloated SQLite file and its WAL read-only before reclaiming | opt-in | by name |
@@ -697,48 +695,6 @@ message, and injects the top-matching tool recommendations as context on the nex
 
 **When to use it.** The agent keeps picking the wrong MCP tool, server tool definitions are
 bloating the prompt, or MCP servers were just added or removed.
-
----
-
-### ai-raccoon-memory
-
-[`SKILL.md`](../features/common/skills/ai-raccoon-memory/SKILL.md)
-
-**What it is.** The AiRaccoon memory server (`ai-raccoon`, MCP stdio): semantic search
-over committed project memory and a shared promotion tier, durable-fact writes that carry
-source paths, workspace outboxes for in-progress notes, and directory watching that mirrors a
-docs tree into memory.
-
-**What it does.** The watch-on-docs ritual runs first — `get_watch_status(project_id)`, and
-`add_watch` when the docs directory is not watched — then search-first:
-`query(project_id, scope=all)` with 2-3 formulations before web search, code search,
-or asking the user. Results escalate by outcome: a decisive hit is cited as evidence, a
-partial hit gets one targeted external search, and a miss gets an external search followed by
-a `add_memory` of the finding (source path included). Durable cross-project facts are
-promoted with `share_memory`, never automatically.
-
-**The per-prompt hook (0.178.0).** The skill also ships `memory_context_hook.py`, which
-searches memory before the model sees each gated prompt and injects a "Memory context" block,
-the same one pi's `mem-based-rag` produces. It runs on Claude Code, on Copilot CLI (flat
-`additionalContext`, and only in a repo listed in `trustedFolders`) and in Hermes CLI sessions,
-never on pi. Every run spawns the `ai-raccoon` proxy once and never touches its token. Only when
-you opt in (`AI_BADGER_ALLOW_THIRD_PARTY=1` with `OPENROUTER_API_KEY` set, and no `dataPolicy`
-lock in the project's config) do an OpenRouter planner and the Jev scorer turn one search into
-several (90 s cap, 25 s under Hermes), sending the gated prompt plus the matched memory and
-source-code excerpts to OpenRouter. Otherwise (the default since 0.185.0) it runs one local
-search capped at 5 s; see [data access](reference/data-access.md). `AI_BADGER_MEMORY_CONTEXT=0` turns the hook off. The
-skill's section 8 and [ADR-0031](adr/0031-per-prompt-memory-context-through-the-ai-raccoon-proxy.md)
-carry the details.
-
-**Companion plugins.** The public repo
-[ai-raccoon-integrations](https://github.com/Arasz/ai-raccoon-integrations) ships Claude plugins
-for ai-raccoon: `raccoon` (skills), `raccoon-stats` and, later, `raccoon-rag`. They do not
-change this skill. With `raccoon-rag` installed, set `AI_BADGER_MEMORY_CONTEXT=0` so one prompt
-gets one memory-context block; the skill's section 8 has the details.
-
-**When to use it.** Any session in a project that has the server installed — the MCP entry is
-declared when `ai-raccoon` is on PATH. Install it with
-`dotnet tool install -g ai-raccoon`.
 
 ---
 

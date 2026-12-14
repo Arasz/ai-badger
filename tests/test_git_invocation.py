@@ -211,8 +211,7 @@ def test_the_strippers_were_discovered():
     """An empty or shrunken discovery would make the parametrised check below vacuous."""
     assert {"engine/badger_lib.py",
             "features/common/skills/task/scripts/tracker_lib.py",
-            "features/common/skills/commit-reminder/scripts/commit_reminder.py",
-            "features/common/skills/ai-raccoon-memory/scripts/memory_first_gate.py"} \
+            "features/common/skills/commit-reminder/scripts/commit_reminder.py"} \
         <= set(STANDALONE_STRIPPERS)
 
 

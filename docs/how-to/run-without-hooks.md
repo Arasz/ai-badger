@@ -92,9 +92,8 @@ by a new top-level session, so the script does not use that variable alone to id
 - **Per-turn delivery.** Mail arrives only when someone runs `checkin`, not on every turn.
 - **Prompt markers.** Their expansion runs on each prompt, which `checkin` does not replay; the
   agent applies them itself.
-- **State-dependent guards.** The dispatch gate, the memory-first gate and the multi-lane kill
+- **State-dependent guards.** The dispatch gate and the multi-lane kill
   guard become written instructions. Nothing enforces them.
-- **Memory follow-through telemetry.** No replacement; the retrieval eval loses that input.
 - **Interrupted turns.** A turn that ends without `checkin --end` is not checkpointed.
 
 ## Turn it off

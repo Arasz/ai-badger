@@ -1,7 +1,7 @@
 # ADR-0045 — The memory context never feeds itself, and the gate's result never speaks as the user
 
 **Date:** 2026-10-20
-**Status:** Accepted
+**Status:** Superseded by ADR-0052 (2026-12-13, 0.223.0)
 **Extends:** [ADR-0017](0017-memory-first-gate.md) (the quiet memory-first gate) and
 [ADR-0031](0031-per-prompt-memory-context-through-the-ai-raccoon-proxy.md) (per-prompt
 memory context). Both stand; this ADR fixes where the model-side context is delivered and

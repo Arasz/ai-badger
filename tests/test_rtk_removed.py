@@ -104,22 +104,3 @@ def test_the_test_economy_hook_no_longer_strips_an_rtk_prefix(load_script):
 
     assert economy.is_test_run("rtk python3 -m pytest -q") is None
     assert economy.is_test_run("python3 -m pytest -q")["runner"] == "pytest"
-
-
-def test_the_memory_gate_no_longer_reads_an_rtk_call_as_a_repo_search(load_script, monkeypatch,
-                                                                      tmp_path):
-    """`rtk rg` is not a grep the gate captures; a bare `rg` still is."""
-    monkeypatch.setenv("AI_BADGER_DEBUG_DIR", str(tmp_path / "debug"))
-    monkeypatch.setenv("AI_BADGER_USER_ROOT", str(tmp_path / "user-root"))
-    gate = load_script("features/common/skills/ai-raccoon-memory/scripts/memory_first_gate.py")
-    monkeypatch.setattr(gate, "MARKER_DIR", tmp_path / "memory-first")
-    monkeypatch.setattr(gate, "SEARCHED_DIR", tmp_path / "memory-first-searched", raising=False)
-    launched = []
-    monkeypatch.setattr(gate.subprocess, "Popen",
-                        lambda *args, **kwargs: launched.append(args))
-
-    assert gate.capture_greps("Bash", {"command": "rtk rg -n needle src/file.py"}) == []
-    assert not launched, "an rtk-prefixed grep was captured"
-
-    assert gate.capture_greps("Bash", {"command": "rg -n needle src/file.py"})
-    assert len(launched) == 1

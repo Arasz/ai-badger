@@ -18,7 +18,7 @@ from typing import NamedTuple, Optional
 
 import pytest
 
-from memory_context_openrouter import CaptureProxy, FakeOpenRouter, reply
+from openrouter_fake import CaptureProxy, FakeOpenRouter, reply
 
 MASTER = "AI_BADGER_JEV"
 TIER = "AI_BADGER_JEV_TIER"

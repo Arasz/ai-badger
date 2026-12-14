@@ -218,7 +218,7 @@ def test_a_query_at_the_new_cap_is_read_as_clipped(harvester):
     assert result.candidates == []
 
 
-INJECTED_ROWS = json.loads((ROOT / "tests/fixtures/memory_context/injected_turns.json")
+INJECTED_ROWS = json.loads((ROOT / "tests/fixtures/injected_turn/injected_turns.json")
                            .read_text(encoding="utf-8"))["rows"]
 
 

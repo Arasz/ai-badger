@@ -1,4 +1,4 @@
-"""The memory-context pipeline's one network surface: JSON POSTs to OpenRouter under one deadline.
+"""The plan delegator's one network surface: JSON POSTs to OpenRouter under one deadline.
 
 No ambient proxy, no redirect, verified TLS, and no host but loopback unless the session opts
 in; a locked project relaxes only for the `https` hosts its `allowHosts` lists. An `https` POST

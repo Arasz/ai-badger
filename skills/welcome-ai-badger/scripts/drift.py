@@ -491,7 +491,7 @@ def compare(root: Path, manifest: Dict[str, Any],
             orphaned.append(source_rel)
             continue
         source = root / source_rel
-        if not source.exists():
+        if not bl.has_source_files(source):
             removed.append(source_rel)
             continue
         if source.is_dir():

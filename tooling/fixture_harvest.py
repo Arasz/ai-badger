@@ -68,10 +68,10 @@ PROJECT_DIGEST_CHARS = 12
 # that happens to contain markup is lost, which costs one candidate.
 _MACHINE_RE = re.compile(r"<[/A-Za-z][^>\s]*>")
 
-# The memory hook's injected-turn predicate, so the markup-free shapes (`[Subagent hand-back]`, …)
+# The hooks' injected-turn predicate, so the markup-free shapes (`[Subagent hand-back]`, …)
 # come from the one list the hooks skip on.
-MEMORY_CONTEXT_PATH = (Path(__file__).resolve().parents[1]
-                       / "features/common/skills/ai-raccoon-memory/scripts/memory_context.py")
+INJECTED_TURN_PATH = (Path(__file__).resolve().parents[1]
+                       / "features/common/skills/mcp-index/scripts/injected_turn.py")
 
 
 def default_log_path() -> Path:
@@ -101,9 +101,9 @@ def load_records(path) -> List[Dict[str, Any]]:
 
 
 @functools.lru_cache(maxsize=None)
-def _memory_context():
-    spec = importlib.util.spec_from_file_location("fixture_harvest_memory_context",
-                                                  MEMORY_CONTEXT_PATH)
+def _injected_turn():
+    spec = importlib.util.spec_from_file_location("fixture_harvest_injected_turn",
+                                                  INJECTED_TURN_PATH)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -111,7 +111,7 @@ def _memory_context():
 
 def is_machine_shaped(query: str) -> bool:
     """True when the text looks like a harness-generated turn rather than something typed."""
-    return bool(_MACHINE_RE.search(query)) or _memory_context().injected_turn(query)
+    return bool(_MACHINE_RE.search(query)) or _injected_turn().injected_turn(query)
 
 
 def project_digest(project: Optional[str]) -> Optional[str]:

@@ -25,31 +25,30 @@ from typing import Any, Dict, List
 PROJECT_HOOKS = ("ai_badger_hooks.py", "mcp_index_hook.py", "debug_log.py",
                  "badger_store.py", "grounded_feedback.py", "hermes_isolation.py")
 USER_PLUGINS = ("ai_badger_hooks.py", "learned_skills_sync.py", "debug_log.py",
-                "badger_store.py", "follow_through.py", "grounded_feedback.py",
+                "badger_store.py", "grounded_feedback.py",
                 "hermes_isolation.py")
 
 # Files that live under a skill's own scripts/ dir, not features/common/hooks/, but must
 # still land beside ai_badger_hooks.py in both destinations so its lazy sibling-import
-# (_load_commit_reminder/_load_impact_estimator/_load_memory_first_gate)
+# (_load_commit_reminder/_load_impact_estimator)
 # finds them post-copy.
 SHARED_SKILL_MODULES = (
     ("commit-reminder", "commit_reminder.py"),
     ("commit-reminder", "impact_estimator.py"),
     ("test-economy", "suite_economy.py"),
-    ("ai-raccoon-memory", "memory_first_gate.py"),
     ("git-work", "git_internals_guard.py"),
     ("git-work", "shell_parser.py"),  # git_internals_guard.py lexes Bash through it
-    ("ai-raccoon-memory", "memory_context.py"),
-    ("ai-raccoon-memory", "openrouter_client.py"),  # memory_context.py loads both beside it
-    ("ai-raccoon-memory", "query_pipeline.py"),
-    ("task", "model_groups.py"),  # the planner model resolver memory_context.py loads flat
 )
 
 # Modules the framework used to ship but no longer does; every adjust run must delete
 # stale copies from both destinations (the memory-grade file-logging feature, removed
 # 2026-08-11, is the first member; the knowledge-graph export module, removed with its
 # MCP server, the second).
-REMOVED_MODULES = ("memory_grade.py", "export_semantica_graph.py")
+REMOVED_MODULES = (
+    "follow_through.py",
+    "memory_grade.py", "export_semantica_graph.py", "memory_first_gate.py", "memory_context.py",
+    "openrouter_client.py", "query_pipeline.py", "model_groups.py",
+)
 
 # The BM25 MCP matcher (docs/adr/0012): tokenizer, scoring, gate and document
 # construction live here, not in ai_badger_hooks.py, so they need their own copy

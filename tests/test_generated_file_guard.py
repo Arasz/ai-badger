@@ -29,6 +29,8 @@ def _project(tmp_path):
     (root / ".ai-badger" / "skills" / "task" / "scripts").mkdir(parents=True)
     (root / "features" / "common" / "skills" / "task" / "scripts").mkdir(parents=True)
     (root / "skills" / "task").mkdir(parents=True)
+    _test_write(root / "features" / "common" / "skills" / "task" / "SKILL.md", "x\n",
+                encoding="utf-8")
     (root / "src").mkdir()
     _test_write(root / "src" / "app.py", "print(1)\n", encoding="utf-8")
     _test_write(root / ".ai-badger" / "manifest.json", json.dumps({"entries": [

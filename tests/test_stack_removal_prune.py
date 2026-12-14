@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import shutil
+from types import SimpleNamespace
 
 from scaffold_helpers import _config
 from conftest import _test_write
@@ -36,6 +37,20 @@ def _scaffolded(make_scaffolder, config, skills=("task",)):
 
 class TestDriftSeesASubtraction:
     """An entry whose stack is no longer configured is drift, the same as one whose source moved."""
+
+    def test_a_source_left_with_only_bytecode_is_reported_removed(self, tmp_path, load_script):
+        drift = load_script(DRIFT)
+        source = "features/common/skills/gone"
+        leftover = tmp_path / "fw" / source / "scripts" / "__pycache__"
+        leftover.mkdir(parents=True)
+        (leftover / "x.cpython-311.pyc").write_bytes(b"0")
+        manifest = _manifest([_entry("common", source, ".ai-badger/skills/gone",
+                                     feature="skills", name="gone")])
+
+        result = drift.compare(tmp_path / "fw", manifest, delivering=["common"],
+                               target=tmp_path / "p")
+
+        assert result["removed"] == [source]
 
     def test_an_entry_whose_stack_left_the_config_is_orphaned(self, tmp_path, load_script):
         drift = load_script(DRIFT)
@@ -284,6 +299,23 @@ class TestARemovedSkillTakesItsDirectory:
         assert not (target / BEHAVIORIST).exists()
         assert any(BEHAVIORIST in n and "no longer in the framework catalog" in n
                    for n in result["notes"])
+
+    def test_a_source_left_with_only_bytecode_counts_as_dropped(self, tmp_path, load_script):
+        """`git rm` leaves `__pycache__` behind in an updated framework checkout."""
+        load_script("features/common/skills/welcome-ai-badger/scripts/scaffold.py")
+        prune = load_script(
+            "features/common/skills/welcome-ai-badger/scripts/superseded_prune.py")
+        source = "features/common/skills/gone"
+        leftover = tmp_path / source / "scripts" / "__pycache__"
+        leftover.mkdir(parents=True)
+        (leftover / "x.cpython-311.pyc").write_bytes(b"0")
+        (leftover.parent / ".DS_Store").write_bytes(b"0")
+        ctx = SimpleNamespace(root=tmp_path, config=_config(stacks=["python"]), excluded={})
+        entry = _entry("common", source, ".ai-badger/skills/gone", feature="skills", name="gone")
+
+        reason = prune.SupersededPrune(ctx, None)._reason(entry)
+
+        assert reason == "no longer in the framework catalog"
 
     def test_the_whole_subtree_goes_not_just_skill_md(self, make_scaffolder):
         config = _config(stacks=["python"])

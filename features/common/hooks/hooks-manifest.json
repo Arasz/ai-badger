@@ -177,65 +177,6 @@
       }
     },
     {
-      "name": "memory-context",
-      "description": "Search ai-raccoon memory for each gated user prompt and inject the matched excerpts as a Memory context block (pi's mem-based-rag and query pipeline, ported); Hermes runs it in CLI sessions only, and pi has no arm",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "UserPromptSubmit",
-          "script": "memory_context_hook.py"
-        },
-        "hermes": {
-          "type": "plugin",
-          "entry": "ai_badger_hooks.py",
-          "method": "pre_llm_call"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "userPromptSubmitted",
-          "script": "memory_context_hook.py"
-        }
-      }
-    },
-    {
-      "name": "memory-broker-start",
-      "description": "Start the session's detached memory broker: one ai-raccoon proxy per session that the memory hooks search through instead of spawning a proxy per call (searches fall back to a per-call spawn when no broker is there); Hermes and pi have no arm",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "SessionStart",
-          "script": "memory_broker_hook.py"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "sessionStart",
-          "script": "memory_broker_hook.py"
-        }
-      }
-    },
-    {
-      "name": "memory-broker-stop",
-      "description": "Stop the session's memory broker and remove its socket when the session ends (the broker also exits after 30 idle minutes)",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "SessionEnd",
-          "script": "memory_broker_hook.py"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "sessionEnd",
-          "script": "memory_broker_hook.py"
-        }
-      }
-    },
-    {
       "name": "dispatch-gate",
       "description": "Deny a subagent dispatch that names no model and whose subagent type has no model lane, so no delegation silently inherits the session model",
       "agents": {
@@ -319,53 +260,6 @@
       }
     },
     {
-      "name": "memory-first-gate",
-      "description": "Block repo text search until each pattern was memory-searched for the project (first sighting searches and captures shell grep/rg output briefly)",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "PreToolUse",
-          "script": "memory_first_gate_hook.py"
-        },
-        "hermes": {
-          "type": "plugin",
-          "entry": "ai_badger_hooks.py",
-          "method": "pre_tool_call_memory_gate"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "preToolUse",
-          "script": "memory_first_gate_hook.py",
-          "matcher": "grep|rg|Glob|bash"
-        }
-      }
-    },
-    {
-      "name": "memory-first-gate-marker",
-      "description": "Record a query query as searched for the memory-first gate (PostToolUse)",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "PostToolUse",
-          "script": "memory_first_gate_post_hook.py"
-        },
-        "hermes": {
-          "type": "plugin",
-          "entry": "ai_badger_hooks.py",
-          "method": "post_tool_call"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "postToolUse",
-          "script": "memory_first_gate_post_hook.py"
-        }
-      }
-    },
-    {
       "name": "blast-radius-kill-guard",
       "description": "Deny an unscoped process kill or shared-cache reap while more than one agent lane is live, with a 3-denial escape valve per command",
       "agents": {
@@ -386,29 +280,6 @@
           "entry": "hooks.json",
           "event": "PreToolUse",
           "script": "cross_worktree_dirty_warning.py"
-        }
-      }
-    },
-    {
-      "name": "memory-follow-through",
-      "description": "Passive follow-through detection (Joachims implicit feedback): after query stash results, after read_file check for path match within 60s and record follow_through_count",
-      "agents": {
-        "claude": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "PostToolUse",
-          "script": "memory_grade_hook.py"
-        },
-        "hermes": {
-          "type": "plugin",
-          "entry": "ai_badger_hooks.py",
-          "method": "post_tool_call"
-        },
-        "copilot": {
-          "type": "hooks-json",
-          "entry": "hooks.json",
-          "event": "postToolUse",
-          "script": "memory_grade_hook.py"
         }
       }
     },

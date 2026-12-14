@@ -41,11 +41,6 @@ def _release_raccoon_switch(monkeypatch):
     monkeypatch.delenv("AI_BADGER_RACCOON_REGISTER", raising=False)
 
 
-@pytest.fixture
-def memory_context_script(load_script):
-    return load_script("features/common/skills/ai-raccoon-memory/scripts/memory_context.py")
-
-
 # ------------------------------------------------------------------ lookup: hits
 def test_lookup_hit_legacy_non_guid_token(project_id_script, raccoon_cli_fake):
     """A legacy raw-text id is a hit; register/check accept them as written.
@@ -343,53 +338,6 @@ def _touch_executable(path: Path) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     path.chmod(0o755)
-
-
-def test_find_raccoon_twin_absolute_entry(project_id_script, memory_context_script,
-                                          tmp_path):
-    """find_raccoon mirrors memory_context.find_executable; this pins the copies together.
-
-    Mutation: drop the absolute-entry filter in one copy.
-    """
-    bin_dir = tmp_path / "tools"
-    _touch_executable(bin_dir / "ai-raccoon")
-    env = {"PATH": str(bin_dir), "HOME": str(tmp_path / "home")}
-
-    assert project_id_script.find_raccoon(env) == str(bin_dir / "ai-raccoon")
-    assert memory_context_script.find_executable(env, env["HOME"]) == str(bin_dir / "ai-raccoon")
-
-
-def test_find_raccoon_twin_ignores_relative_entries(project_id_script, memory_context_script,
-                                                    tmp_path, monkeypatch):
-    """A relative PATH entry would resolve against whatever cwd the scaffold ran in.
-
-    Mutation: keep relative entries (both copies would find <cwd>/rel/ai-raccoon).
-    """
-    monkeypatch.chdir(tmp_path)
-    _touch_executable(tmp_path / "rel" / "ai-raccoon")
-    env = {"PATH": "rel", "HOME": str(tmp_path / "home")}
-
-    assert project_id_script.find_raccoon(env) is None
-    assert memory_context_script.find_executable(env, env["HOME"]) is None
-
-
-def test_find_raccoon_twin_dotnet_fallback(project_id_script, memory_context_script, tmp_path):
-    """Mutation: drop the ~/.dotnet/tools fallback in one copy."""
-    home = tmp_path / "home"
-    _touch_executable(home / ".dotnet" / "tools" / "ai-raccoon")
-    env = {"PATH": "", "HOME": str(home)}
-
-    assert project_id_script.find_raccoon(env) == str(home / ".dotnet" / "tools" / "ai-raccoon")
-    assert memory_context_script.find_executable(env, env["HOME"]) == \
-        str(home / ".dotnet" / "tools" / "ai-raccoon")
-
-
-def test_find_raccoon_twin_neither(project_id_script, memory_context_script, tmp_path):
-    """Mutation: invent a fallback the twin does not have."""
-    env = {"PATH": "", "HOME": str(tmp_path / "empty")}
-
-    assert project_id_script.find_raccoon(env) is None
-    assert memory_context_script.find_executable(env, env["HOME"]) is None
 
 
 # ------------------------------------------------------------------ exit codes defined once

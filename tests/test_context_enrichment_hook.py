@@ -295,7 +295,7 @@ def test_source_empty_prompt_with_index_emits_nothing(
     assert len(skips) == 1, skips
 
 
-INJECTED_ROWS = json.loads((ROOT / "tests/fixtures/memory_context/injected_turns.json")
+INJECTED_ROWS = json.loads((ROOT / "tests/fixtures/injected_turn/injected_turns.json")
                            .read_text(encoding="utf-8"))["rows"]
 
 
@@ -337,26 +337,13 @@ class TestInjectedTurns:
         assert "execute_sql_query" not in context
         assert _retrieval_records(dl)[-1][dl.KEY_QUERY] == "build the solution"
 
-    def test_without_the_memory_skill_an_injected_turn_is_ranked_as_before(
+    def test_a_module_without_the_predicate_is_treated_as_absent(
         self, hook, tmp_path, monkeypatch, capsys, real_context_enrichment
     ):
-        monkeypatch.setattr(hook, "MEMORY_CONTEXT_PATH", tmp_path / "absent" / "memory_context.py")
-        project = tmp_path / "proj"
-        _write_index(project, _sample_index())
-
-        _run_main(hook, monkeypatch,
-                  {"prompt": "[Subagent hand-back]\nbuild the solution", "cwd": str(project)})
-
-        context = json.loads(capsys.readouterr().out)["hookSpecificOutput"]["additionalContext"]
-        assert "build_solution" in context
-
-    def test_an_older_memory_skill_without_the_predicate_is_treated_as_absent(
-        self, hook, tmp_path, monkeypatch, capsys, real_context_enrichment
-    ):
-        stale = tmp_path / "old" / "memory_context.py"
+        stale = tmp_path / "old" / "injected_turn.py"
         stale.parent.mkdir()
         _test_write(stale, "SNIPPET_CHARS = 300\n", encoding="utf-8")
-        monkeypatch.setattr(hook, "MEMORY_CONTEXT_PATH", stale)
+        monkeypatch.setattr(hook, "INJECTED_TURN_PATH", stale)
         project = tmp_path / "proj"
         _write_index(project, _sample_index())
 

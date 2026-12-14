@@ -258,57 +258,6 @@ def _hooks_json(root):
         (root / "features" / "common" / "hooks" / "hooks.json").read_text(encoding="utf-8"))
 
 
-def test_hooks_json_pre_tool_use_wires_the_gate(root):
-    """The gate must fire for Grep/Glob/Bash — the Bash arm inspects the command itself."""
-    entries = [e for e in _hooks_json(root)["hooks"]["PreToolUse"]
-               if e.get("matcher") == "Grep|Glob|Bash"]
-    assert len(entries) == 1
-    commands = [h["command"] for h in entries[0]["hooks"]]
-    assert len(commands) == 1
-    assert commands[0].endswith(f"ai-raccoon-memory/scripts/{GATE_SCRIPT}\"")
-    assert entries[0]["hooks"][0].get("timeout") == 10
-
-
-def test_hooks_json_post_tool_use_keeps_the_folded_recorder(root):
-    """The consulted marker is recorded by the existing query entry — the gate
-    must not add a second entry that select_hooks' endswith filter cannot match. The entry is
-    found by the name Claude delivers for the MCP tool, not by its matcher's spelling."""
-    entries = [e for e in _hooks_json(root)["hooks"]["PostToolUse"]
-               if claude_matches(e.get("matcher"), QUERY_TOOL)]
-    assert len(entries) == 1
-    commands = [h["command"] for e in entries for h in e["hooks"]]
-    assert len(commands) == 2
-    assert "memory_first_gate_post_hook.py" in commands[0]
-    assert "memory_grade_hook.py" in commands[1]
-
-
-def test_scaffold_wiring_puts_the_gate_into_settings(tmp_path, load_script, root):
-    """End-to-end: a Claude scaffold wires the gate command into .claude/settings.json."""
-    target = tmp_path / "proj"
-    scripts_dir = target / ".ai-badger" / "skills" / "ai-raccoon-memory" / "scripts"
-    scripts_dir.mkdir(parents=True)
-    _test_write(scripts_dir / GATE_SCRIPT, "", encoding="utf-8")
-    _test_write(scripts_dir / "memory_first_gate_post_hook.py", "", encoding="utf-8")
-
-    manifest_hooks = json.loads(
-        (root / "features" / "common" / "hooks" / "hooks-manifest.json")
-        .read_text(encoding="utf-8"))["hooks"]
-    source_hooks = _hooks_json(root)
-    hooks, _ctx = _wiring(load_script, root, root, target, manifest_hooks, source_hooks)
-
-    hooks.wire()
-
-    settings = json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    pre = [h["command"] for e in settings["hooks"]["PreToolUse"]
-           for h in e["hooks"] if GATE_SCRIPT in h["command"]]
-    assert len(pre) == 1, pre
-    assert "${CLAUDE_PROJECT_DIR}" in pre[0]  # guarded command, not a plugin-root path
-    # The recorder is folded into the query PostToolUse entry.
-    post = [h["command"] for e in settings["hooks"]["PostToolUse"]
-            for h in e["hooks"] if "memory_first_gate_post_hook.py" in h["command"]]
-    assert len(post) == 1, post
-
-
 # ------------------------------------------------------------ one script, several matchers
 GRADE = ('python3 "${CLAUDE_PROJECT_DIR}/.ai-badger/skills/ai-raccoon-memory/scripts/'
          'memory_grade_hook.py"')
@@ -520,25 +469,6 @@ def test_pi_still_reads_test_economy_from_generated_post_tool_use(tmp_path, load
     assert post, generated["hooks"].get("PostToolUse")
 
 
-def test_scaffold_wires_memory_grade_for_mcp_search_and_read(tmp_path, load_script, root):
-    """End-to-end: the grade hook reaches settings.json for query AND for Read."""
-    target = tmp_path / "proj"
-    _skill_scripts(target, "ai-raccoon-memory", "memory_first_gate_post_hook.py",
-                   "memory_grade_hook.py")
-    manifest_hooks = json.loads(
-        (root / "features" / "common" / "hooks" / "hooks-manifest.json")
-        .read_text(encoding="utf-8"))["hooks"]
-    hooks, _ctx = _wiring(load_script, root, root, target, manifest_hooks, _hooks_json(root))
-
-    hooks.wire()
-
-    settings = json.loads((target / ".claude" / "settings.json").read_text(encoding="utf-8"))
-    for tool in (QUERY_TOOL, "Read"):
-        fired = [h["command"] for e in settings["hooks"]["PostToolUse"]
-                 if claude_matches(e.get("matcher"), tool) for h in e["hooks"]]
-        assert any("memory_grade_hook.py" in c for c in fired), tool
-
-
 def test_merge_hooks_puts_framework_groups_ahead_of_a_marked_tool_group(load_script, root):
     """A catalog tool's marked hook stays last, so its arm has nothing to move on a rerun."""
     hook_wiring = _load(load_script, root, "hook_wiring")
@@ -598,7 +528,9 @@ def _wire_live_stop(tmp_path, load_script, root, catalog_skills=()):
     _skill_scripts(target, "task", "stop_hook.py")
     fw_root = _fake_framework(tmp_path, _LIVE_MANIFEST)
     for skill in catalog_skills:
-        (fw_root / "features" / "common" / "skills" / skill).mkdir(parents=True)
+        _skill_scripts_dir = fw_root / "features" / "common" / "skills" / skill
+        _skill_scripts_dir.mkdir(parents=True)
+        (_skill_scripts_dir / "SKILL.md").write_text("x", encoding="utf-8")
     hooks, ctx = _wiring(load_script, root, fw_root, target, _LIVE_MANIFEST)
     return target, fw_root, hooks, ctx
 
@@ -652,6 +584,19 @@ def test_retired_hook_of_a_catalog_skill_is_kept(tmp_path, load_script, root):
     hooks.wire()
 
     assert _settings_hooks(target)["PostToolUse"] == [entry]
+
+
+@pytest.mark.retired_prune
+def test_retired_hook_of_a_skill_left_as_bytecode_only_is_removed(tmp_path, load_script, root):
+    target, fw_root, hooks, _ctx = _wire_live_stop(tmp_path, load_script, root)
+    leftover = fw_root / "features" / "common" / "skills" / "gone" / "scripts" / "__pycache__"
+    leftover.mkdir(parents=True)
+    (leftover / "x.cpython-311.pyc").write_bytes(b"0")
+    _seed_settings(target, {"PostToolUse": [_command_entry(_dead_command(), "Bash")]})
+
+    hooks.wire()
+
+    assert _settings_hooks(target).get("PostToolUse", []) == []
 
 
 @pytest.mark.retired_prune

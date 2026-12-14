@@ -128,7 +128,9 @@ def _retired(command: Any, root: Path, target: Path) -> Optional[str]:
     if script is None or not script.endswith(f"skills/{script_id}") or (target / script).exists():
         return None
     skill = script_id.split("/")[0]
-    if any((d / "skills" / skill).is_dir() for d in (root / "features").iterdir()):
+    import badger_lib as bl
+
+    if any(bl.has_source_files(d / "skills" / skill) for d in (root / "features").iterdir()):
         return None
     return script_id
 

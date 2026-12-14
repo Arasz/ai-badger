@@ -1,6 +1,6 @@
 # ADR-0017: Memory-first gate — enforce memory consultation before text search
 
-**Status:** Accepted (2026-08-06, v0.84.0)
+**Status:** Superseded by ADR-0052 (2026-12-13, 0.223.0)
 **Scope:** Framework hooks, scaffolding, all three agents
 
 ## Context

@@ -15,10 +15,6 @@ def _load(relative, name):
     return module
 
 
-def _memory_context(env, home):
-    return _load("ai-raccoon-memory/scripts/memory_context.py", "mc_lookup").find_executable(env, home)
-
-
 def _project_id(env, home):
     return _load("welcome-ai-badger/scripts/project_id.py", "pid_lookup").find_raccoon(dict(env, HOME=home))
 
@@ -31,7 +27,7 @@ def _install(directory, name):
     return str(tool)
 
 
-@pytest.mark.parametrize("lookup", [_memory_context, _project_id])
+@pytest.mark.parametrize("lookup", [_project_id])
 @pytest.mark.parametrize("installed, expected", [
     (["racmem", "ai-raccoon"], "racmem"),
     (["racmem"], "racmem"),

@@ -3,7 +3,7 @@
 Amended by [ADR-0037](0037-accept-provider-model-pins.md): native pi pins and the OpenRouter planner routing guard.
 
 **Date:** 2026-09-28
-**Status:** Accepted (2026-09-28, targeting 0.178.0 — see `docs/changelog/0.178.0-per-prompt-memory-context.md`).
+**Status:** Superseded by ADR-0052 (2026-12-13, 0.223.0)
 Amended 2026-09-28 after the implementation review: Hermes stage limits (D1.6), the Hermes memo
 removed, failure reporting (D1.7) and the "Parity with pi" section.
 **Author:** Rafał Araszkiewicz (Arasz) with Claude (task `aib-ai-raccoon-prompt-rag-hook`, lane Q0)

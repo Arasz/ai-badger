@@ -39,30 +39,21 @@ def test_codex_plugin_publishes_user_skills_and_native_hooks(root):
     assert plugin['hooks'] == './hooks/codex-hooks.json'
     assert (root / 'skills/welcome-ai-badger/SKILL.md').is_file()
     hooks = json.loads((root / plugin['hooks'][2:]).read_text())['hooks']
-    assert {'UserPromptSubmit', 'SessionStart', 'PreToolUse', 'PostToolUse'} <= set(hooks)
+    assert {'UserPromptSubmit', 'SessionStart', 'PreToolUse'} <= set(hooks)
     commands = [handler['command'] for groups in hooks.values() for group in groups
                 for handler in group['hooks']]
     assert all('${PLUGIN_ROOT}' in command for command in commands)
     assert all('CLAUDE_PROJECT_DIR' not in command for command in commands)
-    assert any('features/codex/adjustments/memory_first_gate_codex_hook.py' in command
-               and 'skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py' in command
-               for command in commands)
     from importlib.util import spec_from_file_location, module_from_spec
     spec = spec_from_file_location('codex_adjust_hooks',
         root / 'features/codex/adjustments/adjust_hooks.py')
     adjustment = module_from_spec(spec)
     spec.loader.exec_module(adjustment)
     bundled_scripts = {command.split('${PLUGIN_ROOT}/skills/', 1)[1].split('"', 1)[0]
-                       for command in commands if '${PLUGIN_ROOT}/skills/' in command
-                       and 'features/codex/adjustments/memory_first_gate_post_hook.py'
-                       not in command}
-    post_hook = 'ai-raccoon-memory/scripts/memory_first_gate_post_hook.py'
-    assert bundled_scripts == (set(adjustment.SCRIPTS) - {post_hook}) | {
+                       for command in commands if '${PLUGIN_ROOT}/skills/' in command}
+    assert bundled_scripts == set(adjustment.SCRIPTS) | {
         'auto-wm/hooks/awm_gate.py', 'auto-wm/hooks/awm_context.py'}
     assert all((root / 'skills' / relative).is_file() for relative in bundled_scripts)
-    assert any('features/codex/adjustments/memory_first_gate_post_hook.py' in command
-               and f'${{PLUGIN_ROOT}}/skills/{post_hook}' in command
-               for command in commands)
     packaged_skills = {path.parent.name for path in (root / 'skills').glob('*/SKILL.md')}
     catalog_skills = {path.parent.name for path in
                       (root / 'features/common/skills').glob('*/SKILL.md')
@@ -258,183 +249,6 @@ def test_project_hook_runner_exports_harness_agnostic_root(load_script, tmp_path
 
     assert json.loads(result.stdout) == {
         'project': str(root), 'claude_project': None, 'claude_home': None}
-
-
-def test_memory_first_gate_uses_native_pre_tool_hook(load_script, tmp_path, monkeypatch, capsys, request):
-    original_path = sys.path[:]
-    previous_gate = sys.modules.pop('memory_first_gate', None)
-
-    def restore_import_state():
-        sys.path[:] = original_path
-        sys.modules.pop('memory_first_gate', None)
-        if previous_gate is not None:
-            sys.modules['memory_first_gate'] = previous_gate
-
-    request.addfinalizer(restore_import_state)
-    arm = load_script('features/codex/adjustments/adjust_hooks.py')
-    hook = load_script(
-        'features/common/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py')
-    adapter = load_script('features/codex/adjustments/memory_first_gate_codex_hook.py')
-    target_dir = tmp_path / '.ai-badger'
-    scripts = target_dir / 'skills/ai-raccoon-memory/scripts'
-    scripts.mkdir(parents=True)
-    (scripts / 'memory_first_gate_hook.py').write_text('adapter')
-
-    arm.adjust(context(tmp_path, target_dir=target_dir,
-                       skills=['ai-raccoon-memory']))
-
-    hooks = json.loads((tmp_path / '.codex/hooks.json').read_text())['hooks']
-    pre = next(group for group in hooks['PreToolUse'] if group.get('matcher') == '^Bash$')
-    assert (target_dir / 'hooks/codex_memory_first_gate_hook.py').is_file()
-    assert 'codex_memory_first_gate_hook.py' in pre['hooks'][0]['command']
-    assert 'skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py' in pre['hooks'][0]['command']
-    assert str(tmp_path.resolve()) in pre['hooks'][0]['command']
-
-    seen = {}
-    denial = {'hookSpecificOutput': {'hookEventName': 'PreToolUse',
-              'permissionDecision': 'deny', 'permissionDecisionReason': 'memory first'}}
-    def deny(host, tool_name, tool_input, session_id, cwd=''):
-        seen.update(host=host, tool_name=tool_name, tool_input=tool_input, cwd=cwd)
-        return denial
-    monkeypatch.setattr(hook.gate, 'decide', deny)
-    monkeypatch.setattr('sys.stdin', __import__('io').StringIO(json.dumps({
-        'hook_event_name': 'PreToolUse', 'tool_name': 'Bash',
-        'tool_input': {'command': 'rg secret'}, 'cwd': str(tmp_path)})))
-    shared_path = (Path(__file__).resolve().parents[1] /
-                   'features/common/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py')
-    assert adapter.main([str(shared_path)]) == 0
-    assert json.loads(capsys.readouterr().out) == denial
-    assert seen == {'host': 'claude', 'tool_name': 'Bash',
-                    'tool_input': {'command': 'rg secret'}, 'cwd': str(tmp_path)}
-
-
-def test_memory_gate_adapters_are_not_copied_through_hooks_symlink(load_script, tmp_path):
-    arm = load_script('features/codex/adjustments/adjust_hooks.py')
-    target_dir = tmp_path / '.ai-badger'
-    skills = target_dir / 'skills/ai-raccoon-memory/scripts'
-    skills.mkdir(parents=True)
-    for name in ('memory_first_gate_hook.py', 'memory_first_gate_post_hook.py'):
-        (skills / name).write_text('shared hook')
-    outside = tmp_path / 'outside'
-    outside.mkdir()
-    (target_dir / 'hooks').symlink_to(outside, target_is_directory=True)
-
-    arm.adjust(context(tmp_path, target_dir=target_dir, skills=['ai-raccoon-memory']))
-
-    assert list(outside.iterdir()) == []
-
-
-@pytest.mark.parametrize(('backend_result', 'expect_output'), [
-    (None, False),
-    ('', True),
-    ('matching memory', True),
-])
-def test_codex_memory_gate_fails_open_only_when_backend_is_unavailable(
-        load_script, monkeypatch, capsys, backend_result, expect_output):
-    adapter = load_script('features/codex/adjustments/memory_first_gate_codex_hook.py')
-    shared_path = (Path(__file__).resolve().parents[1] /
-                   'features/common/skills/ai-raccoon-memory/scripts/memory_first_gate_hook.py')
-    gate = load_script(
-        'features/common/skills/ai-raccoon-memory/scripts/memory_first_gate.py')
-    monkeypatch.setitem(sys.modules, 'memory_first_gate', gate)
-    monkeypatch.setattr(gate, 'project_id', lambda _cwd: 'project')
-    monkeypatch.setattr(gate, '_persistable', lambda _project: True)
-    monkeypatch.setattr(gate, 'unsearched', lambda _project, patterns: list(patterns))
-    monkeypatch.setattr(gate, 'remember', lambda *_args: True)
-    monkeypatch.setattr(gate, 'memory_hits', lambda *_args, **_kwargs: backend_result)
-    monkeypatch.setattr('sys.stdin', __import__('io').StringIO(json.dumps({
-        'hook_event_name': 'PreToolUse', 'tool_name': 'Bash',
-        'tool_input': {'command': 'rg example'}, 'cwd': '/repo'})))
-
-    assert adapter.main([str(shared_path)]) == 0
-
-    output = capsys.readouterr().out
-    assert bool(output) is expect_output
-    if expect_output:
-        decision = json.loads(output)['hookSpecificOutput']
-        assert decision['hookEventName'] == 'PreToolUse'
-        # The quiet gate: the search runs and the memory result rides the context.
-        assert 'permissionDecision' not in decision
-        assert 'additionalContext' in decision
-
-
-def test_memory_first_gate_post_hook_credits_codex_mcp_search(load_script, monkeypatch, request):
-    original_path = sys.path[:]
-    previous_gate = sys.modules.pop('memory_first_gate', None)
-
-    def restore_import_state():
-        sys.path[:] = original_path
-        sys.modules.pop('memory_first_gate', None)
-        if previous_gate is not None:
-            sys.modules['memory_first_gate'] = previous_gate
-
-    request.addfinalizer(restore_import_state)
-    hook = load_script(
-        'features/common/skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py')
-    seen = {}
-    monkeypatch.setattr(hook.gate, 'record_search', lambda session: seen.update(session=session))
-    monkeypatch.setattr(hook.gate, 'project_id', lambda cwd: f'project:{cwd}')
-    monkeypatch.setattr(hook.gate, 'credit_search',
-                        lambda project, args, failed: seen.update(
-                            project=project, args=args, failed=failed))
-    monkeypatch.setattr('sys.stdin', __import__('io').StringIO(json.dumps({
-        'hook_event_name': 'PostToolUse', 'tool_name': 'mcp__ai_raccoon__query',
-        'tool_input': {'query': 'memory first gate'}, 'session_id': 'turn-1',
-        'cwd': '/repo'})))
-
-    assert hook.main() == 0
-    assert seen == {'session': 'turn-1', 'project': 'project:/repo',
-                    'args': {'query': 'memory first gate'}, 'failed': False}
-
-
-def test_project_post_hook_uses_codex_adjustment_adapter(load_script, tmp_path):
-    arm = load_script('features/codex/adjustments/adjust_hooks.py')
-    target_dir = tmp_path / '.ai-badger'
-    hooks_dir = target_dir / 'hooks'
-    hooks_dir.mkdir(parents=True)
-    shared = target_dir / 'skills/ai-raccoon-memory/scripts/memory_first_gate_post_hook.py'
-    shared.parent.mkdir(parents=True)
-    shared.write_text('pass')
-    hooks_file = hooks_dir / 'hooks.json'
-    hooks_file.write_text(json.dumps({'hooks': {'PostToolUse': [{
-        'matcher': '^(mcp__.+__)?query$', 'hooks': [{
-            'type': 'command', 'command': f'python3 "${{CLAUDE_PLUGIN_ROOT}}/features/common/skills/{shared.relative_to(target_dir / "skills")}"'
-        }]}]}}))
-
-    arm.adjust(context(tmp_path, target_dir=target_dir, skills=['ai-raccoon-memory']))
-
-    adapter = hooks_dir / 'codex_memory_first_gate_post_hook.py'
-    assert adapter.is_file()
-    registered = json.loads((tmp_path / '.codex/hooks.json').read_text())['hooks']['PostToolUse'][0]
-    assert registered['matcher'] == '^(mcp__.+__)?query$'
-    assert 'hooks/codex_memory_first_gate_post_hook.py' in registered['hooks'][0]['command']
-    assert str(shared) in registered['hooks'][0]['command']
-
-
-@pytest.mark.parametrize('response,should_forward', [
-    ({'isError': True, 'content': []}, False),
-    ({'isError': False, 'content': []}, True),
-])
-def test_codex_memory_credit_adapter_filters_failed_tool_response(
-        load_script, tmp_path, monkeypatch, response, should_forward):
-    import io
-    adapter = load_script('features/codex/adjustments/memory_first_gate_post_hook.py')
-    observed = tmp_path / 'observed.json'
-    shared = tmp_path / 'shared.py'
-    shared.write_text(
-        'import json, os, sys\n'
-        'from pathlib import Path\n'
-        'Path(os.environ["OBSERVED"]).write_text(sys.stdin.read())\n')
-    payload = {'hook_event_name': 'PostToolUse', 'tool_name': 'mcp__ai_raccoon__query',
-               'tool_input': {'query': 'needle'}, 'tool_response': response}
-    monkeypatch.setenv('OBSERVED', str(observed))
-    monkeypatch.setattr('sys.stdin', io.StringIO(json.dumps(payload)))
-    monkeypatch.setattr('sys.argv', ['codex_adapter.py', str(shared)])
-
-    assert adapter.main() == 0
-    assert observed.exists() is should_forward
-    if should_forward:
-        assert json.loads(observed.read_text()) == payload
 
 
 def test_user_plugin_scope_removes_project_hooks_but_keeps_operator_hooks(

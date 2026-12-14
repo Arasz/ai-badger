@@ -24,13 +24,8 @@ SHARED_SKILL_FILES = (
     ("commit-reminder", "commit_reminder.py"),
     ("commit-reminder", "impact_estimator.py"),
     ("test-economy", "suite_economy.py"),
-    ("ai-raccoon-memory", "memory_first_gate.py"),
     ("git-work", "git_internals_guard.py"),
     ("git-work", "shell_parser.py"),
-    ("ai-raccoon-memory", "memory_context.py"),
-    ("ai-raccoon-memory", "openrouter_client.py"),
-    ("ai-raccoon-memory", "query_pipeline.py"),
-    ("task", "model_groups.py"),
 )
 RETRIEVAL_FILES = ("tokenizer.py", "bm25.py", "mcp_matcher.py")
 
@@ -300,16 +295,14 @@ def test_plugin_init_reexports_register(tmp_path, load_script, root):
     ctx = _FakeCtx()
     init_mod.register(ctx)
     assert [name for name, _ in ctx.hooks] == [
-        "on_session_start", "pre_llm_call", "pre_tool_call",
-        "pre_tool_call", "post_tool_call", "on_session_end"]  # P5 defer: notice alone on start
+        "on_session_start", "pre_llm_call", "pre_tool_call", "post_tool_call", "on_session_end"]  # P5 defer: notice alone on start
     # The registered callbacks are the copied module's functions, not stubs. Keyed by hook
     # name, not by position: pre_tool_call carries two arms and a third would shift indexes.
     by_hook = {}
     for name, callback in ctx.hooks:
         by_hook.setdefault(name, []).append(callback.__name__)
     assert by_hook["post_tool_call"] == ["post_tool_observer"]
-    assert by_hook["pre_tool_call"] == ["pre_tool_call_memory_gate",
-                                        "pre_tool_call_git_internals_guard"]
+    assert by_hook["pre_tool_call"] == ["pre_tool_call_git_internals_guard"]
 
 
 def test_manifest_recorded_inside_plugin_dir(tmp_path, load_script, root):
@@ -438,20 +431,13 @@ def test_every_lazily_loaded_sibling_is_copied_beside_the_plugin(root, load_scri
 
     wanted = set(re.findall(r'_load_sibling_module\(\s*[^,]+,\s*"([^"]+\.py)"', source))
     assert wanted, "no sibling loads found — the regex stopped matching, not the code"
-    # memory_context.py loads its own siblings, the project-id store and the planner
-    # resolver from beside itself.
-    memory_context = load_script(
-        "features/common/skills/ai-raccoon-memory/scripts/memory_context.py")
-    assert "memory_context.py" in wanted
-    wanted |= set(memory_context.SIBLINGS) | {memory_context.RESOLVER, memory_context.STORE}
-
     # Scoped to ~/.hermes/plugins/ai-badger/, the copy Hermes demonstrably loads: it is the
     # directory plugin adjust_hooks installs and the one holding a live __init__.py. NOT
     # unioned with PROJECT_HOOKS — a union would pass a module that reaches .ai-badger/hooks/
     # and never reaches the plugin dir, which is the gap worth catching.
     #
     # The .ai-badger/hooks/ copy is deliberately narrower, not a second copy of this set:
-    # follow_through.py and learned_skills_sync.py ship to the plugin dir only. Asserting
+    # learned_skills_sync.py ships to the plugin dir only. Asserting
     # parity there would be asserting an equivalence the scaffolder does not claim.
     shipped = (set(adjust_hooks.USER_PLUGINS)
                | {name for _, name in adjust_hooks.SHARED_SKILL_MODULES}

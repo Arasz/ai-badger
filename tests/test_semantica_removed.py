@@ -104,8 +104,7 @@ def test_source_catalog_holds_no_semantica_server():
 
 
 def test_source_catalog_holds_no_semantica_skill():
-    """The knowledge-graph skill is gone; ai-raccoon-memory takes its job."""
-    assert (ROOT / "features/common/skills/ai-raccoon-memory").is_dir()
+    """The knowledge-graph skill stays gone."""
     assert not (ROOT / "features/common/skills/semantica-knowledge-graph").exists()
 
 
@@ -133,12 +132,12 @@ def test_source_stack_mcp_declares_no_semantica_server():
 
 
 def test_source_hooks_manifest_registers_no_semantica_hook():
-    """The manifest's hook names hold the memory-grade survivor and no semantica hook."""
+    """The manifest's hook names hold a known survivor and no semantica hook."""
     data = json.loads((ROOT / "features/common/hooks/hooks-manifest.json")
                       .read_text(encoding="utf-8"))
     names = [hook["name"] for hook in data["hooks"]]
 
-    assert "memory-first-gate" in names
+    assert "commit-reminder" in names
     assert not _matches(names)
 
 

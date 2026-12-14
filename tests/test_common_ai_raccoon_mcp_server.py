@@ -333,23 +333,10 @@ def test_ai_raccoon_tools_json_carries_one_curated_intent_per_live_tool(root, lo
         assert set(tool.get("tags", [])) <= valid_tags, tool["name"]
 
 
-def test_ai_raccoon_memory_skill_is_indexed(root, load_script):
-    bl = load_script("engine/badger_lib.py")
-    items = bl.feature_items(bl.read_index(root), "common", "skills")
-    skill = root / "features" / "common" / "skills" / "ai-raccoon-memory"
-
-    assert {"name": "ai-raccoon-memory", "path": "features/common/skills/ai-raccoon-memory",
-            "scope": "default"} in items
-    assert (skill / "SKILL.md").is_file()
-
-
 def _decisions_section(root) -> str:
-    """The ai-raccoon-memory skill's '## Decisions' section, up to the next level-2 heading."""
-    body = (root / "features" / "common" / "skills" / "ai-raccoon-memory" / "SKILL.md").read_text(
-        encoding="utf-8")
-    match = re.search(r"^## (?:\d+\. )?Decisions\b.*?(?=^## |\Z)", body, re.M | re.S)
-    assert match, "ai-raccoon-memory SKILL.md has no '## Decisions' section"
-    return match.group(0)
+    """The decision-record skill's ai-raccoon reference."""
+    return (root / "features" / "common" / "skills" / "decision-record" / "references"
+            / "ai-raccoon-decisions.md").read_text(encoding="utf-8")
 
 
 def _raccoon_tools(root) -> list[dict]:

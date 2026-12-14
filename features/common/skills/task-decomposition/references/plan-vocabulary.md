@@ -23,7 +23,6 @@ callable tool names straight.
 | `review-tests` (`references/plan-format.md`, `SKILL.md`) | exempt + mapping | `WPn` is a source label; the review rows map 1:1 to steps |
 | `scripts-tooling-refactor` + `behavior-pinning-derivation.md` | exempt | refactor batching, not the plan unit |
 | `invariants/small-commits-early-draft-pr.md` | exempt + note | commit sizing is not the plan unit; "one step = one commit" would be false |
-| `ai-raccoon-memory/scripts/query_pipeline.py` | exempt, no touch | its embedded delegator contract has prompt bytes pinned to pi goldens by `tests/test_memory_context_jev.py`; editing the prose would break the pin |
 | `.ai-badger/skills/**` mirrors | generated | never hand-edited; the scaffold owns them |
 
 ## Names the server never exposed
