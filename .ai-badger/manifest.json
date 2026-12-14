@@ -1,7 +1,7 @@
 {
   "$schema": "./schemas/manifest.schema.json",
   "frameworkVersion": "0.223.0",
-  "frameworkCommit": "040976422c40ce0530d1fcf5f7fb8a4830ee2d49",
+  "frameworkCommit": "5a601e65597d38be6827e40a08ce753a0bed3286",
   "frameworkDirty": false,
   "frameworkRoot": ".",
   "generatedAt": null,
@@ -790,14 +790,14 @@
       "source": "features/common/skills/decision-record",
       "target": ".ai-badger/skills/decision-record",
       "frameworkVersion": "0.223.0",
-      "hash": "57e434e6c0652a9f68eadfc558480cd488ab4e136b179f4d18a1b10b0032d7b6",
+      "hash": "eb663c804f2849622a1e7792926f48325ad1380208a8a433a66dfd492ab81d56",
       "dirMeta": {
-        "file_count": 3,
+        "file_count": 4,
         "dir_count": 2
       },
-      "sourceHash": "57e434e6c0652a9f68eadfc558480cd488ab4e136b179f4d18a1b10b0032d7b6",
+      "sourceHash": "eb663c804f2849622a1e7792926f48325ad1380208a8a433a66dfd492ab81d56",
       "sourceMeta": {
-        "file_count": 3,
+        "file_count": 4,
         "dir_count": 2
       },
       "projectOwned": [
@@ -1532,12 +1532,12 @@
       "source": "features/common/skills/task-decomposition",
       "target": ".ai-badger/skills/task-decomposition",
       "frameworkVersion": "0.223.0",
-      "hash": "7f8c0b866022aadc24c9681af49f3c5b27d21f0af25e7bfe7c75b70d95c9aed2",
+      "hash": "ad6bd35d34722533cac990f271f7b8968d75464f1be91c809e8615e445832830",
       "dirMeta": {
         "file_count": 12,
         "dir_count": 2
       },
-      "sourceHash": "7f8c0b866022aadc24c9681af49f3c5b27d21f0af25e7bfe7c75b70d95c9aed2",
+      "sourceHash": "ad6bd35d34722533cac990f271f7b8968d75464f1be91c809e8615e445832830",
       "sourceMeta": {
         "file_count": 12,
         "dir_count": 2
@@ -1574,12 +1574,12 @@
       "source": "features/common/skills/welcome-ai-badger",
       "target": ".ai-badger/skills/welcome-ai-badger",
       "frameworkVersion": "0.223.0",
-      "hash": "dae7fe980897085ef526d3d4a093b3ea95b4c7f91ae1e2cf7bafd57aa8e1b0d5",
+      "hash": "94fe4d37099a90d6e03a8d4f987dbb51d526d6a39d49ad7703dcb8800628df6e",
       "dirMeta": {
         "file_count": 33,
         "dir_count": 2
       },
-      "sourceHash": "dae7fe980897085ef526d3d4a093b3ea95b4c7f91ae1e2cf7bafd57aa8e1b0d5",
+      "sourceHash": "94fe4d37099a90d6e03a8d4f987dbb51d526d6a39d49ad7703dcb8800628df6e",
       "sourceMeta": {
         "file_count": 33,
         "dir_count": 2
@@ -2971,7 +2971,7 @@
       "target": ".ai-badger/hooks/ai_badger_hooks.py",
       "frameworkVersion": "0.223.0",
       "hash": "2d7ebf743642c73e4eb3b63c188ed4a8e4bf19464e1dea85588a27b635cfa54f",
-      "outputHash": "56e910dc965b1556c03211acede725ef2f37d5f18d2d6493c8c2075e7e265c62"
+      "outputHash": "0e1e9dc682e3d767962d74d8b155a6ecd1c032b9a0b71a40fabbc4c70612fc40"
     },
     {
       "feature": "adjustments",

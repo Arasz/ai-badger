@@ -131,7 +131,7 @@ def plugin_copy_source(root: Path, rel: PurePosixPath) -> Optional[str]:
     if len(parts) < 2 or parts[0] != PLUGIN_TREE:
         return None
     for base in CATALOG_SKILL_BASES:
-        if (root / base / parts[1]).is_dir():
+        if (root / base / parts[1] / "SKILL.md").is_file():
             return "/".join((base, *parts[1:]))
     return None
 
