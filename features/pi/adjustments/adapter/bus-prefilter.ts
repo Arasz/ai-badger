@@ -345,14 +345,14 @@ export function decideMail(input: { ackOnly: boolean; idle: boolean; wakeEligibl
 
 /** The pi send options for one decision; `discard` sends nothing at all. */
 export interface MailRouting {
-  deliverAs: "followUp" | "nextTurn";
+  deliverAs: "followUp";
   triggerTurn: boolean;
 }
 
 /** act starts a turn, queue waits for the next prompt, discard returns null. */
 export function routeDecision(decision: MailDecision): MailRouting | null {
   if (decision === "act") return { deliverAs: "followUp", triggerTurn: true };
-  if (decision === "queue") return { deliverAs: "nextTurn", triggerTurn: false };
+  if (decision === "queue") return { deliverAs: "followUp", triggerTurn: false };
   return null;
 }
 

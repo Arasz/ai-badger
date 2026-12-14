@@ -354,7 +354,7 @@ describe("A8: the decision gate — act / queue / discard", () => {
 
   test("T4: act starts a turn, queue never does, discard sends nothing", () => {
     expect(routeDecision("act")).toEqual({ deliverAs: "followUp", triggerTurn: true });
-    expect(routeDecision("queue")).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(routeDecision("queue")).toEqual({ deliverAs: "followUp", triggerTurn: false });
     expect(routeDecision("discard")).toBeNull();
   });
 

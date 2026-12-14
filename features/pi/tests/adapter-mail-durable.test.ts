@@ -27,6 +27,7 @@ import {
 import adapter from "../adjustments/adapter/index.ts";
 import type { BusDeps } from "../adjustments/adapter/index.ts";
 import type { DeliveryOutcome } from "../adjustments/adapter/hook-bridge.ts";
+import { routeDecision } from "../adjustments/adapter/bus-prefilter.ts";
 
 const MAIL = "MAIL-FROM-PEER";
 
@@ -152,4 +153,21 @@ test("mail landing during the run's last call stays in the store — delivery ad
   const observed = await runSession([done], 0);
 
   expect(observed).toEqual({ consumed: 0, mailPerRequest: [0], emitted: 0, persisted: 0 });
+});
+
+test("queued mail is in the session history at once, before any next prompt", async () => {
+  const sessionManager = SessionManager.inMemory(root);
+  const resourceLoader = new DefaultResourceLoader({
+    cwd: root,
+    agentDir: join(root, "agent"),
+    settingsManager: SettingsManager.inMemory(),
+    noExtensions: true,
+  });
+  await resourceLoader.reload();
+  const { session } = await createAgentSession({ cwd: root, sessionManager, resourceLoader });
+
+  await session.sendCustomMessage({ customType: "mail", content: MAIL, display: true }, routeDecision("queue")!);
+  session.dispose();
+
+  expect(JSON.stringify(sessionManager.getEntries())).toContain(MAIL);
 });

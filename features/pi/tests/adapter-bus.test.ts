@@ -318,7 +318,7 @@ describe("push-delivery wiring", () => {
   // throw does NOT retry, and a failing retry stays at the one latched notice.
   // ---------------------------------------------------------------------
 
-  test("B1: a non-stale sendMessage throw retries once as nextTurn, no triggerTurn", async () => {
+  test("B1: a non-stale sendMessage throw retries once without a turn", async () => {
     deliverResult = { kind: "context", content: "mail", bus: { addressed: 1, broadcast: 0 } };
     const wakeCalls: Array<unknown> = [];
     let wakes = 0;
@@ -336,7 +336,7 @@ describe("push-delivery wiring", () => {
     await h.fireTick();
     expect(wakes).toBe(2); // the failed wake + exactly one compensation retry
     expect(wakeCalls[0]).toEqual({ deliverAs: "followUp", triggerTurn: true });
-    expect(wakeCalls[1]).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(wakeCalls[1]).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("B1: a stale-ctx throw does not retry; a failing retry fires no second notice", async () => {
@@ -415,14 +415,14 @@ describe("push-delivery wiring", () => {
     expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: true });
   });
 
-  test("T7: queue ⇒ nextTurn without a triggerTurn", async () => {
+  test("T7: queue ⇒ appended to the session without a triggerTurn", async () => {
     deliverResult = { kind: "context", content: "mail body", bus: { addressed: 1, broadcast: 0 } };
     const h = await loadBusAdapter({ probe, deliver });
     await h.start(busCtx(dir, { idle: true, choice: "queue it" }));
 
     await h.fireTick();
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T8: discard ⇒ nothing is sent", async () => {
@@ -478,7 +478,7 @@ describe("push-delivery wiring", () => {
 
     await h.fireTick();
     expect(ctx.gates).toHaveLength(0);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T11: a ctx without a UI never asks — the tick queues (rpc can answer hasUI false)", async () => {
@@ -489,7 +489,7 @@ describe("push-delivery wiring", () => {
 
     await h.fireTick();
     expect(ctx.gates).toHaveLength(0);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -518,7 +518,7 @@ describe("push-delivery wiring", () => {
     answer("queue it");
     await Promise.all([first, second]);
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T16: the card carries the 120 s timeout, so an unanswered one cannot hold the tick forever", async () => {
@@ -552,7 +552,7 @@ describe("push-delivery wiring", () => {
 
     // The store txn already consumed it; the next prompt must still see it.
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T17b: an explicit discard still wins when the session rebound under the card", async () => {
@@ -592,7 +592,7 @@ describe("push-delivery wiring", () => {
     await pending;
 
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T20: a card still open at shutdown queues the consumed batch while the runtime lives", async () => {
@@ -616,7 +616,7 @@ describe("push-delivery wiring", () => {
     await pending;
 
     expect(h.sent).toHaveLength(1);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T21: a card answered before shutdown is not queued twice", async () => {
@@ -626,7 +626,7 @@ describe("push-delivery wiring", () => {
     await h.start(ctx);
     await h.fireTick();
     await h.shutdown(ctx);
-    expect(h.sent.filter((s) => (s.options as { deliverAs?: string }).deliverAs === "nextTurn")).toHaveLength(0);
+    expect(h.sent.filter((s) => (s.options as { triggerTurn?: boolean }).triggerTurn === false)).toHaveLength(0);
     expect(h.sent).toHaveLength(1); // the act, and nothing else
   });
 
@@ -649,13 +649,13 @@ describe("push-delivery wiring", () => {
     };
     await throwing.start(ctxA);
     await throwing.fireTick();
-    expect(throwing.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(throwing.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
 
     const unanswered = await loadBusAdapter({ probe, deliver });
     const ctxB = busCtx(dir, { idle: true, choice: undefined }); // timeout: select resolves undefined
     await unanswered.start(ctxB);
     await unanswered.fireTick();
-    expect(unanswered.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(unanswered.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("T12: in a UI session the seams inject nothing; a headless session keeps them", async () => {
@@ -687,7 +687,7 @@ describe("push-delivery wiring", () => {
 
     await h.fireTick();
     expect(ctx.gates).toHaveLength(0);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
   });
 
   test("A8: idle + broadcast-only under all ⇒ the gate offers it", async () => {

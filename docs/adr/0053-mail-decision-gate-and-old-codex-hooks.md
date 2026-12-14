@@ -21,7 +21,8 @@ Three faults remained after 0.223.0.
 ## Decision
 
 1. Vendor the adapter with the mail decision gate. The design record stays in
-   pi-badger-integration, which owns the adapter source.
+   pi-badger-integration, which owns the adapter source. Queued mail is appended to the session
+   (`followUp`, no turn). `nextTurn` is not used: pi keeps it in memory, so `/new` or quit lost it.
 2. The Codex adjuster applies the rule the Claude side already uses (`hook_wiring.drop_retired`):
    drop a hook whose skill has no catalog source and whose script is gone. Claude-shaped hooks of
    skills that still exist are left alone.

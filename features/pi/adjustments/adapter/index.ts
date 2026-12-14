@@ -542,7 +542,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     try {
       await pi.sendMessage(
         { customType: AI_BADGER_CUSTOM_TYPE, content, display: true },
-        { deliverAs: "nextTurn", triggerTurn: false },
+        { deliverAs: "followUp", triggerTurn: false },
       );
     } catch (error) {
       console.error(
@@ -566,7 +566,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     try {
       await pi.sendMessage(
         { customType: AI_BADGER_CUSTOM_TYPE, content: pending.content, display: true },
-        { deliverAs: "nextTurn", triggerTurn: false },
+        { deliverAs: "followUp", triggerTurn: false },
       );
     } catch (error) {
       console.error(
@@ -676,7 +676,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
             try {
               await pi.sendMessage(
                 { customType: AI_BADGER_CUSTOM_TYPE, content: outcome.content, display: true },
-                { deliverAs: "nextTurn", triggerTurn: false },
+                { deliverAs: "followUp", triggerTurn: false },
               );
             } catch {
               // swallowed: the notice already fired; nothing else is recoverable here
