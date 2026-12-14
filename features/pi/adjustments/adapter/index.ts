@@ -67,6 +67,7 @@ import {
   type BusProbe,
   type BusTickState,
   type MailDecision,
+  type MailRouting,
   type WakePolicy,
 } from "./bus-prefilter.ts";
 import { probeUserDb } from "./bus-store.ts";
@@ -475,6 +476,11 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     }
   }
 
+  /** How to queue a card for the live session right now; no session counts as busy. */
+  function queuedRouting(): MailRouting {
+    return routeDecision("queue", busSession !== null && sessionIdle(busSession))!;
+  }
+
   /** The decision gate: ask the user what to do with one delivered batch. The title carries
    * the batch's own excerpt, so the user decides on content they can read; it stays visible
    * for the whole dialog (the card is the only surface, and it never reaches the agent). No
@@ -542,7 +548,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     try {
       await pi.sendMessage(
         { customType: AI_BADGER_CUSTOM_TYPE, content, display: true },
-        { deliverAs: "followUp", triggerTurn: false },
+        queuedRouting(),
       );
     } catch (error) {
       console.error(
@@ -566,7 +572,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     try {
       await pi.sendMessage(
         { customType: AI_BADGER_CUSTOM_TYPE, content: pending.content, display: true },
-        { deliverAs: "followUp", triggerTurn: false },
+        queuedRouting(),
       );
     } catch (error) {
       console.error(
@@ -646,7 +652,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
           // it while the runtime was alive (it clears pendingGate), which is the only path
           // that works once a reload has invalidated this runner.
         }
-        const routing = routeDecision(decision);
+        const routing = routeDecision(decision, sessionIdle(session));
         if (routing === null) {
           if (pendingGate === gate) pendingGate = null;
           return;
@@ -676,7 +682,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
             try {
               await pi.sendMessage(
                 { customType: AI_BADGER_CUSTOM_TYPE, content: outcome.content, display: true },
-                { deliverAs: "followUp", triggerTurn: false },
+                queuedRouting(),
               );
             } catch {
               // swallowed: the notice already fired; nothing else is recoverable here

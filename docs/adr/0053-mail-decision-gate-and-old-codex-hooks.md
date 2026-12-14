@@ -21,8 +21,9 @@ Three faults remained after 0.223.0.
 ## Decision
 
 1. Vendor the adapter with the mail decision gate. The design record stays in
-   pi-badger-integration, which owns the adapter source. Queued mail is appended to the session
-   (`followUp`, no turn). `nextTurn` is not used: pi keeps it in memory, so `/new` or quit lost it.
+   pi-badger-integration, which owns the adapter source. In an idle session, queued mail is
+   appended to the session (`followUp`, no turn). A busy session uses `nextTurn`, because an
+   appended card joins the running turn.
 2. The Codex adjuster applies the rule the Claude side already uses (`hook_wiring.drop_retired`):
    drop a hook whose skill has no catalog source and whose script is gone. Claude-shaped hooks of
    skills that still exist are left alone.
@@ -34,4 +35,6 @@ Three faults remained after 0.223.0.
   user, and a busy session is never steered. Unattended UI sessions queue the mail. Headless runs
   keep the earlier delivery.
 - A re-scaffold cleans old Codex hooks. Codex can ask for a new `/hooks` review.
+- Open: pi holds `nextTurn` cards, and all cards before the first prompt, in memory only. `/new`
+  or quit then loses mail the store already marked read.
 - Open: old Claude-shaped hooks of skills that still exist can duplicate the native Codex hooks.

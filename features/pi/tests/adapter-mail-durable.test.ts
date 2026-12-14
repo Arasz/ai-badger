@@ -155,7 +155,7 @@ test("mail landing during the run's last call stays in the store — delivery ad
   expect(observed).toEqual({ consumed: 0, mailPerRequest: [0], emitted: 0, persisted: 0 });
 });
 
-test("queued mail is in the session history at once, before any next prompt", async () => {
+test("mail queued in an idle session is appended to the session history at once", async () => {
   const sessionManager = SessionManager.inMemory(root);
   const resourceLoader = new DefaultResourceLoader({
     cwd: root,
@@ -166,7 +166,7 @@ test("queued mail is in the session history at once, before any next prompt", as
   await resourceLoader.reload();
   const { session } = await createAgentSession({ cwd: root, sessionManager, resourceLoader });
 
-  await session.sendCustomMessage({ customType: "mail", content: MAIL, display: true }, routeDecision("queue")!);
+  await session.sendCustomMessage({ customType: "mail", content: MAIL, display: true }, routeDecision("queue", true)!);
   session.dispose();
 
   expect(JSON.stringify(sessionManager.getEntries())).toContain(MAIL);

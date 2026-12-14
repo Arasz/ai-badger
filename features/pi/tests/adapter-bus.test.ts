@@ -478,7 +478,7 @@ describe("push-delivery wiring", () => {
 
     await h.fireTick();
     expect(ctx.gates).toHaveLength(0);
-    expect(h.sent[0]!.options).toEqual({ deliverAs: "followUp", triggerTurn: false });
+    expect(h.sent[0]!.options).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
   });
 
   test("T11: a ctx without a UI never asks — the tick queues (rpc can answer hasUI false)", async () => {
