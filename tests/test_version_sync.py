@@ -140,6 +140,21 @@ def test_sync_writes_all_targets_correctly_from_version(tmp_path, root, load_scr
     assert check_rc == 0
 
 
+def test_codex_plugin_manifest_follows_version(tmp_path, root, load_script, capsys):
+    version_sync = load_script("tooling/version_sync.py")
+    fake_root = _make_synced_root(tmp_path, root, load_script, version="0.1.0")
+    manifest = fake_root / ".codex-plugin" / "plugin.json"
+    manifest.parent.mkdir()
+    _test_write(manifest, json.dumps({"name": "ai-badger", "version": "0.0.9"}),
+                encoding="utf-8")
+
+    assert version_sync.main(["--root", str(fake_root), "--check"]) == 1
+    assert ".codex-plugin/plugin.json" in capsys.readouterr().out
+
+    assert version_sync.main(["--root", str(fake_root)]) == 0
+    assert json.loads(manifest.read_text(encoding="utf-8"))["version"] == "0.1.0"
+
+
 def test_sync_only_writes_matching_marketplace_entries_by_name(tmp_path, root, load_script):
     version_sync = load_script("tooling/version_sync.py")
     fake_root = _make_synced_root(tmp_path, root, load_script, version="0.1.0")

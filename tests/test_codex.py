@@ -272,6 +272,55 @@ def test_user_plugin_scope_removes_project_hooks_but_keeps_operator_hooks(
     assert hooks.get('UserPromptSubmit', []) == []
 
 
+def _claude_shaped(script):
+    """The guarded command shape found in old `.codex/hooks.json` files."""
+    path = f'.ai-badger/skills/{script}'
+    run = f'python3 "${{CLAUDE_PROJECT_DIR}}/{path}"'
+    return (f'if [ -f "${{CLAUDE_PROJECT_DIR}}/{path}" ]; then {run}; '
+            f'elif [ -f "{path}" ]; then python3 "{path}"; '
+            f'else echo \'{{"systemMessage": "ai-badger: {path} not found - hook skipped"}}\'; fi')
+
+
+@pytest.mark.parametrize('scope', ['project', 'user'])
+def test_claude_shaped_hooks_of_a_removed_skill_are_dropped(load_script, tmp_path, scope):
+    arm = load_script('features/codex/adjustments/adjust_hooks.py')
+    dst = tmp_path / '.codex/hooks.json'
+    dst.parent.mkdir()
+    removed = {'type': 'command',
+               'command': _claude_shaped('ai-raccoon-memory/scripts/memory_grade_hook.py')}
+    shipped = {'type': 'command',
+               'command': _claude_shaped('git-work/scripts/git_internals_guard.py')}
+    operator = {'type': 'command', 'command': 'operator-hook'}
+    dst.write_text(json.dumps({'hooks': {
+        'PostToolUse': [{'matcher': 'Read', 'hooks': [removed]},
+                        {'hooks': [removed, operator]}],
+        'PreToolUse': [{'hooks': [shipped]}],
+    }}))
+    ctx = context(tmp_path)
+    ctx['config']['codexScope'] = scope
+
+    arm.adjust(ctx)
+
+    hooks = json.loads(dst.read_text())['hooks']
+    assert hooks['PostToolUse'] == [{'hooks': [operator]}]
+    assert hooks['PreToolUse'] == [{'hooks': [shipped]}]
+
+
+def test_a_removed_skill_hook_whose_script_is_still_there_is_kept(load_script, tmp_path):
+    arm = load_script('features/codex/adjustments/adjust_hooks.py')
+    script = tmp_path / '.ai-badger/skills/own-skill/scripts/own_hook.py'
+    script.parent.mkdir(parents=True)
+    script.write_text('')
+    dst = tmp_path / '.codex/hooks.json'
+    dst.parent.mkdir()
+    own = {'type': 'command', 'command': _claude_shaped('own-skill/scripts/own_hook.py')}
+    dst.write_text(json.dumps({'hooks': {'Stop': [{'hooks': [own]}]}}))
+
+    arm.adjust(context(tmp_path))
+
+    assert json.loads(dst.read_text())['hooks']['Stop'] == [{'hooks': [own]}]
+
+
 @pytest.mark.parametrize('agents', [['codex'], ['codex', 'pi'], ['pi', 'codex']])
 def test_scaffold_native_discovery_and_repeat(load_script, root, tmp_path, monkeypatch, agents):
     import badger_lib as bl

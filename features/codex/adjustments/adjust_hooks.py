@@ -1,6 +1,7 @@
 """Publish a verified subset of Codex command hooks without changing trust."""
 from __future__ import annotations
 
+import importlib
 import json
 import shutil
 import sys
@@ -40,13 +41,17 @@ def _ours(handler: dict[str, Any]) -> bool:
         script in command for script in (*SCRIPTS, *RETIRED, 'hooks/codex_auto_wm_hook.py'))
 
 
-def _is_tool(framework_root: Path):
-    """`tool_hooks.is_ours`: whether a command is a catalog tool's marked hook (ADR-0039)."""
+def _scaffold_module(framework_root: Path, name: str):
+    """Import a module that ships with the welcome-ai-badger scaffold scripts."""
     scripts = Path(framework_root) / 'features/common/skills/welcome-ai-badger/scripts'
     if str(scripts) not in sys.path:
         sys.path.insert(0, str(scripts))
-    import tool_hooks  # pylint: disable=import-outside-toplevel
-    return tool_hooks.is_ours
+    return importlib.import_module(name)
+
+
+def _is_tool(framework_root: Path):
+    """`tool_hooks.is_ours`: whether a command is a catalog tool's marked hook (ADR-0039)."""
+    return _scaffold_module(framework_root, 'tool_hooks').is_ours
 
 
 def _add(groups: list, entry: dict, is_tool) -> None:
@@ -93,6 +98,9 @@ def adjust(context: dict[str, Any]) -> dict[str, Any]:
             if handlers or not group.get('hooks'):
                 clean.append(group if handlers == group.get('hooks', []) else dict(group, hooks=handlers))
         hooks[event] = clean
+    # Old files also hold Claude-shaped hooks; a removed skill's ones go by the Claude rule.
+    _scaffold_module(context['framework_root'], 'hook_wiring').drop_retired(
+        hooks, Path(context['framework_root']), context['target'])
     declined = set(context['config'].get('exclude', {}).get('skills', []))
     is_tool = _is_tool(context['framework_root'])
     for script, (event, matcher) in (SCRIPTS.items() if selected else []):
