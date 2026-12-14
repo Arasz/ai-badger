@@ -348,7 +348,7 @@ describe("a gate's systemMessage reaches the UI next to its decision", () => {
   });
 });
 
-describe("the memory-first gate's quiet decision", () => {
+describe("a quiet pre-hook decision", () => {
   const quiet = {
     hookSpecificOutput: {
       hookEventName: "PreToolUse",

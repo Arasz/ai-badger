@@ -47,7 +47,7 @@ function fakeCtx(cwd: string): { cwd: string; hasUI: boolean; ui: { notify: (m: 
   return { cwd, hasUI: false, ui: { notify: () => undefined } };
 }
 
-describe("the memory-first gate in pi", () => {
+describe("a pre-hook's context in pi", () => {
   let dir: string;
 
   beforeEach(() => {
