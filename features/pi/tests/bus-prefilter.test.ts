@@ -17,12 +17,19 @@ import {
   MAX_SKIP_STALENESS_MS,
   advanceAllowed,
   compactingActive,
+  decideMail,
   decideTick,
+  decisionFromChoice,
+  gateChoices,
+  isAckBatch,
+  isAckContent,
   mailSummary,
   managerSessionId,
   pollSecsFromEnv,
+  routeDecision,
+  summarizeMailBatch,
+  wakeEligibleMail,
   wakePolicyFromEnv,
-  wakeRoute,
   type BusFingerprint,
   type BusProbe,
   type BusTickState,
@@ -267,64 +274,119 @@ describe("A7: push-path session identity", () => {
 // A8 — wake routing from the P2 summary (C3, C4, C10; the qa-amended matrix)
 // ---------------------------------------------------------------------------
 
-describe("A8: wake routing from the delivery summary", () => {
-  test("idle + addressed mail ⇒ followUp with triggerTurn (the measured idle-wake shape)", () => {
-    expect(wakeRoute({ addressed: 1, broadcast: 0 }, { idle: true }, "addressed")).toEqual({
-      deliverAs: "followUp",
-      triggerTurn: true,
-    });
-    expect(wakeRoute({ addressed: 2, broadcast: 1 }, { idle: true }, "all")).toEqual({
-      deliverAs: "followUp",
-      triggerTurn: true,
-    });
+describe("A8: ack detection — the terminal marker the gate acts on", () => {
+  test("T1: `ack:` in any case and after whitespace is an ack", () => {
+    expect(isAckContent("ack: #2298 — terminal, no reply expected")).toBe(true);
+    expect(isAckContent("  ACK: #7 — done")).toBe(true);
+    expect(isAckContent("Ack:#7")).toBe(true);
   });
 
-  test("idle + broadcast-only under addressed ⇒ consume + inject WITHOUT waking (C3)", () => {
-    expect(wakeRoute({ addressed: 0, broadcast: 3 }, { idle: true }, "addressed")).toEqual({
-      deliverAs: "steer",
-      triggerTurn: false,
-    });
+  test("T1: a body that merely mentions acks, or an ack without the colon, is not an ack", () => {
+    expect(isAckContent("ack #7 is what I will send")).toBe(false);
+    expect(isAckContent("the ack: #7 landed")).toBe(false);
+    expect(isAckContent("")).toBe(false);
+    expect(isAckContent(undefined)).toBe(false);
   });
 
-  test("idle + broadcast-only under all ⇒ the same call as addressed mail", () => {
-    expect(wakeRoute({ addressed: 0, broadcast: 3 }, { idle: true }, "all")).toEqual({
-      deliverAs: "followUp",
-      triggerTurn: true,
-    });
+  test("T2: every delivered document an ack ⇒ ack-only batch", () => {
+    expect(isAckBatch(JSON.stringify({ sender: { sessionId: "s" }, content: "ack: #1 — terminal" }))).toBe(true);
+    expect(
+      isAckBatch(
+        JSON.stringify([
+          { sender: { sessionId: "s" }, content: "ack: #1 — terminal" },
+          { sender: { sessionId: "t" }, content: "  ACK: #2 — no reply expected" },
+        ]),
+      ),
+    ).toBe(true);
+    expect(
+      isAckBatch(
+        [
+          JSON.stringify({ sender: { sessionId: "s" }, content: "ack: #1" }),
+          JSON.stringify({ sender: { sessionId: "t" }, content: "ack: #2" }),
+        ].join("\n"),
+      ),
+    ).toBe(true);
   });
 
-  test("streaming + addressed ⇒ steer, never a second triggerTurn", () => {
-    expect(wakeRoute({ addressed: 1, broadcast: 0 }, { idle: false }, "addressed")).toEqual({
-      deliverAs: "steer",
-      triggerTurn: false,
-    });
+  test("T2: one real message in the batch makes it not ack-only", () => {
+    expect(
+      isAckBatch(
+        JSON.stringify([
+          { sender: { sessionId: "s" }, content: "ack: #1 — terminal" },
+          { sender: { sessionId: "t" }, content: "review request: PR #1028" },
+        ]),
+      ),
+    ).toBe(false);
   });
 
-  test("streaming + broadcast-only under addressed ⇒ steer without a wake (C4's ruled cell)", () => {
-    expect(wakeRoute({ addressed: 0, broadcast: 1 }, { idle: false }, "addressed")).toEqual({
-      deliverAs: "steer",
-      triggerTurn: false,
-    });
-  });
-
-  test("streaming + broadcast-only under all ⇒ followUp without a wake", () => {
-    expect(wakeRoute({ addressed: 0, broadcast: 1 }, { idle: false }, "all")).toEqual({
-      deliverAs: "followUp",
-      triggerTurn: false,
-    });
-  });
-
-  test("a zero-count summary next to content still injects (steer) — mail is never dropped", () => {
-    expect(wakeRoute({ addressed: 0, broadcast: 0 }, { idle: true }, "addressed")).toEqual({
-      deliverAs: "steer",
-      triggerTurn: false,
-    });
+  test("T2: unparseable or empty content is never ack-only (fail-open to the gate)", () => {
+    expect(isAckBatch("not json at all")).toBe(false);
+    expect(isAckBatch("")).toBe(false);
+    expect(isAckBatch(undefined)).toBe(false);
+    expect(isAckBatch(JSON.stringify({ sender: { sessionId: "s" } }))).toBe(false);
+    expect(isAckBatch("[]")).toBe(false);
   });
 
   test("C10: a missing summary (old hook copies) is treated as addressed", () => {
     expect(mailSummary(undefined)).toEqual({ addressed: 1, broadcast: 0 });
     expect(mailSummary({ addressed: 2, broadcast: 1 })).toEqual({ addressed: 2, broadcast: 1 });
     expect(mailSummary({ error: true })).toEqual({ addressed: 0, broadcast: 0 });
+  });
+});
+
+describe("A8: the decision gate — act / queue / discard", () => {
+  test("T3: ack-only mail is discarded whatever the session state", () => {
+    expect(decideMail({ ackOnly: true, idle: true, wakeEligible: true })).toBe("discard");
+    expect(decideMail({ ackOnly: true, idle: false, wakeEligible: true })).toBe("discard");
+  });
+
+  test("T3: idle eligible mail goes to the gate; a busy session queues", () => {
+    expect(decideMail({ ackOnly: false, idle: true, wakeEligible: true })).toBe("gate");
+    expect(decideMail({ ackOnly: false, idle: false, wakeEligible: true })).toBe("queue");
+  });
+
+  test("T3: ineligible mail (broadcast-only under `addressed`) queues and never wakes", () => {
+    expect(decideMail({ ackOnly: false, idle: true, wakeEligible: false })).toBe("queue");
+    expect(wakeEligibleMail({ addressed: 0, broadcast: 3 }, "addressed")).toBe(false);
+    expect(wakeEligibleMail({ addressed: 0, broadcast: 3 }, "all")).toBe(true);
+    expect(wakeEligibleMail({ addressed: 1, broadcast: 0 }, "addressed")).toBe(true);
+  });
+
+  test("T4: act starts a turn, queue never does, discard sends nothing", () => {
+    expect(routeDecision("act")).toEqual({ deliverAs: "followUp", triggerTurn: true });
+    expect(routeDecision("queue")).toEqual({ deliverAs: "nextTurn", triggerTurn: false });
+    expect(routeDecision("queue", true)).toEqual({ deliverAs: "followUp", triggerTurn: false });
+    expect(routeDecision("discard")).toBeNull();
+  });
+
+  test("T5a: the dialog title carries the batch's own excerpt, so the user sees what they decide", () => {
+    const one = summarizeMailBatch(JSON.stringify({ sender: { sessionId: "s" }, content: "review request: PR #1028\nsecond line" }));
+    expect(one).toContain("1 new message");
+    expect(one).toContain("review request: PR #1028 second line"); // whitespace collapsed, readable
+    const two = summarizeMailBatch(
+      JSON.stringify([
+        { sender: { sessionId: "s" }, content: "first body" },
+        { sender: { sessionId: "t" }, content: "second body" },
+      ]),
+    );
+    expect(two).toContain("2 new messages");
+    expect(two).toContain("(+1 more)");
+    expect(summarizeMailBatch("not json")).toBe("1 new message"); // fail-open: a title, never a throw
+    expect(summarizeMailBatch(undefined)).toBe("1 new message");
+    expect(summarizeMailBatch(JSON.stringify({ sender: {}, content: "x".repeat(400) })).length).toBeLessThan(200);
+  });
+
+  test("T5: the dialog offers three choices and an unanswered one queues", () => {
+    expect(gateChoices()).toHaveLength(3);
+    for (const [choice, expected] of [
+      [gateChoices()[0], "act"],
+      [gateChoices()[1], "queue"],
+      [gateChoices()[2], "discard"],
+    ] as const) {
+      expect(decisionFromChoice(choice)).toBe(expected);
+    }
+    expect(decisionFromChoice(undefined)).toBe("queue");
+    expect(decisionFromChoice("something else")).toBe("queue");
   });
 });
 

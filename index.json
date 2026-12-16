@@ -1,6 +1,6 @@
 {
   "$schema": "./schemas/index.schema.json",
-  "frameworkVersion": "0.223.0",
+  "frameworkVersion": "0.224.0",
   "stacks": {
     "angular": {
       "personas": [

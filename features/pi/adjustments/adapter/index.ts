@@ -48,17 +48,26 @@ import {
   splitMailCard,
 } from "./hook-bridge.ts";
 import {
+  MAIL_GATE_TIMEOUT_MS,
   advanceAllowed,
   compactingActive,
+  decideMail,
   decideTick,
+  decisionFromChoice,
+  gateChoices,
+  isAckBatch,
   mailSummary,
   managerSessionId,
   pollSecsFromEnv,
+  routeDecision,
+  summarizeMailBatch,
+  wakeEligibleMail,
   wakePolicyFromEnv,
-  wakeRoute,
   type BusFingerprint,
   type BusProbe,
   type BusTickState,
+  type MailDecision,
+  type MailRouting,
   type WakePolicy,
 } from "./bus-prefilter.ts";
 import { probeUserDb } from "./bus-store.ts";
@@ -467,6 +476,31 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     }
   }
 
+  /** How to queue a card for the live session right now; no session counts as busy. */
+  function queuedRouting(): MailRouting {
+    return routeDecision("queue", busSession !== null && sessionIdle(busSession))!;
+  }
+
+  /** The decision gate: ask the user what to do with one delivered batch. The title carries
+   * the batch's own excerpt, so the user decides on content they can read; it stays visible
+   * for the whole dialog (the card is the only surface, and it never reaches the agent). No
+   * UI, a throw, or an unanswered dialog all mean queue — an unanswered card never starts a
+   * turn. */
+  async function askMailDecision(session: BusSession, content: string): Promise<MailDecision> {
+    const ctx = session.ctx as ExtensionContext & { hasUI?: boolean };
+    const select = (ctx.ui as unknown as { select?: unknown } | undefined)?.select;
+    if (ctx.hasUI === false || typeof select !== "function") return "queue";
+    try {
+      const choice = await (
+        select as (title: string, choices: string[], opts?: { timeout?: number }) => Promise<string | undefined>
+      ).call(ctx.ui, `ai-badger: ${summarizeMailBatch(content)}`, gateChoices(), { timeout: MAIL_GATE_TIMEOUT_MS });
+      return decisionFromChoice(choice);
+    } catch {
+      // a torn-down UI or a stale ctx: the mail stays queued, never lost, never a turn
+      return "queue";
+    }
+  }
+
   /** The shared spawn tail: run the delivery, then — and only then — advance the watermark
    * to the TICK-TIME fingerprint captured before the spawn (CR-M3, never a post-spawn
    * re-read) on a parseable outcome without the failure marker (CR-M1). A failure-marked,
@@ -507,6 +541,47 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
     return spawnAndSettle(payload, timeoutMs, state, decision.tickFingerprint);
   }
 
+  /** Re-queue a batch the store already consumed when the session moved under the open
+   * card (a `/reload` keeps the session id, so nothing re-reads those rows). Best effort:
+   * a dead runtime still leaves the rows in the user DB, and the log names the failure. */
+  async function requeueConsumed(content: string): Promise<void> {
+    try {
+      await pi.sendMessage(
+        { customType: AI_BADGER_CUSTOM_TYPE, content, display: true },
+        queuedRouting(),
+      );
+    } catch (error) {
+      console.error(
+        "ai-badger: mail consumed while the decision card was open could not be re-queued — read it from the user DB",
+        error,
+      );
+    }
+  }
+
+  /** The batch whose card is open. A `/reload`, `/new` or quit during the dialog would
+   * otherwise lose it: the store txn already consumed it and the old runtime's
+   * `sendMessage` throws once the reload completes (pi 1.8.0 invalidates the runner).
+   * session_shutdown therefore queues it while the runtime is still alive; a successful
+   * route clears it, so nothing is delivered twice. */
+  let pendingGate: { generation: number; content: string } | null = null;
+
+  async function flushPendingGate(): Promise<void> {
+    const pending = pendingGate;
+    pendingGate = null;
+    if (pending === null) return;
+    try {
+      await pi.sendMessage(
+        { customType: AI_BADGER_CUSTOM_TYPE, content: pending.content, display: true },
+        queuedRouting(),
+      );
+    } catch (error) {
+      console.error(
+        "ai-badger: mail consumed for an open decision card could not be queued at shutdown — read it with message-bus list",
+        error,
+      );
+    }
+  }
+
   /** One timer tick (C1 as amended). Full try/catch and a generation re-check after every
    * await: a stale callback must never throw out of the interval (F7) and never touch a
    * dead session. */
@@ -537,7 +612,11 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
         state,
         decision.tickFingerprint,
       );
-      if (busSession !== session || busGeneration !== session.gen) return;
+      if (busSession !== session || busGeneration !== session.gen) {
+        // The spawn consumed the batch before the rebind: re-queue it rather than swallow it.
+        if (outcome.kind === "context" && advanceAllowed(outcome)) await requeueConsumed(outcome.content);
+        return;
+      }
 
       if (!advanceAllowed(outcome)) {
         // failure marker / error / timeout: the cursor may not have moved — the watermark
@@ -546,7 +625,46 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
         return;
       }
       if (outcome.kind === "context") {
-        const routing = wakeRoute(mailSummary(outcome.bus), { idle: sessionIdle(session) }, session.policy);
+        // The decision gate (ADR 2026-12-08): acks are terminal and dropped; an idle,
+        // eligible batch is offered to the user; everything else queues for the next
+        // prompt. A busy session is never steered — mail does not pre-empt running work.
+        const route = decideMail({
+          ackOnly: isAckBatch(outcome.content),
+          idle: sessionIdle(session),
+          wakeEligible: wakeEligibleMail(mailSummary(outcome.bus), session.policy),
+        });
+        if (route === "discard") return;
+        let decision: MailDecision = "queue";
+        const gate = { generation: session.gen, content: outcome.content };
+        if (route === "gate") {
+          // Hold the tick while the dialog is open: a later tick must not stack a second
+          // card behind this one (the seam decorator reads the same flag).
+          pendingGate = gate;
+          state.inFlight = true;
+          try {
+            decision = await askMailDecision(session, outcome.content);
+          } finally {
+            state.inFlight = false;
+          }
+          // A session replacement during the dialog leaves nothing to deliver to, and the
+          // store txn already consumed the batch. An explicit discard still wins; anything
+          // else is re-queued for the next prompt — unless session_shutdown already queued
+          // it while the runtime was alive (it clears pendingGate), which is the only path
+          // that works once a reload has invalidated this runner.
+        }
+        const routing = routeDecision(decision, sessionIdle(session));
+        if (routing === null) {
+          if (pendingGate === gate) pendingGate = null;
+          return;
+        }
+        if (busSession !== session || busGeneration !== session.gen) {
+          if (pendingGate === gate) {
+            pendingGate = null;
+            await requeueConsumed(outcome.content);
+          }
+          return;
+        }
+        if (pendingGate === gate) pendingGate = null;
         try {
           await pi.sendMessage(
             { customType: AI_BADGER_CUSTOM_TYPE, content: outcome.content, display: true },
@@ -564,7 +682,7 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
             try {
               await pi.sendMessage(
                 { customType: AI_BADGER_CUSTOM_TYPE, content: outcome.content, display: true },
-                { deliverAs: "nextTurn", triggerTurn: false },
+                queuedRouting(),
               );
             } catch {
               // swallowed: the notice already fired; nothing else is recoverable here
@@ -771,6 +889,9 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   });
 
   pi.on("before_agent_start", async (_event, ctx) => {
+    // A user prompt is not mail's transport: in a UI session mail waits for the decision
+    // gate (ADR 2026-12-08). Headless keeps the seam — no user, and losing mail is worse.
+    if (ctx.hasUI !== false) return undefined;
     const { injection, notices } = await router.beforeAgentStart(deliveryCtx(ctx));
     for (const notice of notices) ctx.ui.notify(notice, "warning");
     return injection; // undefined = inject nothing this turn
@@ -782,6 +903,9 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   // call and vanish. A turn without tool results is the run's last: its mail stays in the
   // store for the timer's wake routing or the next run, so delivery never adds an LLM call.
   pi.on("turn_end", async (event, ctx) => {
+    // In a UI session nothing steers: the tick queues new mail for the next prompt, so a
+    // running turn is never pre-empted (ADR 2026-12-08). Headless keeps the steer.
+    if (ctx.hasUI !== false) return undefined;
     if (event.toolResults.length === 0) return undefined;
     const { injection, notices } = await router.turnEnd(deliveryCtx(ctx));
     for (const notice of notices) ctx.ui.notify(notice, "warning");
@@ -790,7 +914,10 @@ export default async function (pi: ExtensionAPI, busDeps: BusDeps = realBusDeps(
   });
 
   pi.on("session_shutdown", async (_event, ctx) => {
-    // Disarm + invalidate FIRST (before the router's cursor-cleanup spawn): an in-flight
+    // An open decision card owns an already-consumed batch. Queue it NOW: after the reload
+    // completes this runner's sendMessage throws, so this is the last live moment.
+    await flushPendingGate();
+    // Disarm + invalidate NEXT (before the router's cursor-cleanup spawn): an in-flight
     // tick's post-await checks then fail, and its sends are bounded (CR-N5i).
     disarmBus();
     const { notices } = await router.sessionShutdown(deliveryCtx(ctx));

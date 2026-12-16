@@ -210,11 +210,6 @@ export interface MailSummary {
   broadcast: number;
 }
 
-export interface WakeRouting {
-  deliverAs: "steer" | "followUp";
-  triggerTurn: boolean;
-}
-
 /**
  * The summary the wake routing acts on. A mail-bearing response with NO summary is an old
  * hook copy on an un-refreshed project (C10): treat as addressed — fail-open toward the
@@ -228,30 +223,150 @@ export function mailSummary(bus: DeliveryBus | undefined): MailSummary {
 }
 
 /**
- * The wake matrix (C3 as ruled, C4's cell ruled by QA-4, C11's isIdle authority folded
- * into `session.idle` by the caller). `policy === "off"` never reaches here (the timer is
- * not armed), but the fallback keeps the function total and C3-consistent.
- *
- * | session \ mail            | addressed > 0                    | broadcast-only                    |
- * |---------------------------|----------------------------------|-----------------------------------|
- * | idle                      | followUp + triggerTurn           | addressed: steer (C3) · all: wake |
- * | streaming                 | steer, no triggerTurn            | addressed: steer (C4) · all: followUp, no wake |
- *
- * A zero-count summary next to content is contractually impossible; steering it injects
- * the mail without a wake rather than dropping it.
+ * The wake matrix is replaced by the decision gate (ADR 2026-12-08). The policy still
+ * decides whether broadcast-only mail is eligible at all; addressed mail always is.
  */
-export function wakeRoute(mail: MailSummary, session: { idle: boolean }, policy: WakePolicy): WakeRouting {
-  if (mail.addressed > 0) {
-    return session.idle
-      ? { deliverAs: "followUp", triggerTurn: true }
-      : { deliverAs: "steer", triggerTurn: false };
+export function wakeEligibleMail(mail: MailSummary, policy: WakePolicy): boolean {
+  if (mail.addressed > 0) return true;
+  return mail.broadcast > 0 && policy === "all";
+}
+
+// ---------------------------------------------------------------------------
+// the decision gate: act / queue / discard (ADR 2026-12-08)
+// ---------------------------------------------------------------------------
+
+/** The ack prefix — the same `ack:` marker message-bus-core refuses to reply to. */
+export const ACK_PREFIX = "ack:";
+
+/** The dialog's three labels, in the order the user sees them. */
+export const GATE_LABELS = ["act on it", "queue it", "discard it"] as const;
+
+/** The decision behind each label (`GATE_LABELS[i]` ⇒ `GATE_DECISIONS[i]`). */
+export const GATE_DECISIONS: readonly MailDecision[] = ["act", "queue", "discard"];
+
+/** How long an unanswered card waits before it queues itself. */
+export const MAIL_GATE_TIMEOUT_MS = 120_000;
+
+/** What the user chose for one delivered batch. */
+export type MailDecision = "act" | "queue" | "discard";
+
+/** What the wiring does before it asks: gate the user, queue silently, or drop. */
+export type MailRoute = "gate" | "queue" | "discard";
+
+/** True when the body is an ack — terminal by protocol, never work. */
+export function isAckContent(content: unknown): boolean {
+  return typeof content === "string" && content.trimStart().toLowerCase().startsWith(ACK_PREFIX);
+}
+
+/** The `content` field of each delivered document, or null when the shape is not a doc set. */
+function deliveredBodies(parsed: unknown): string[] | null {
+  const docs = Array.isArray(parsed) ? parsed : [parsed];
+  const bodies: string[] = [];
+  for (const doc of docs) {
+    if (doc === null || typeof doc !== "object") return null;
+    const content = (doc as { content?: unknown }).content;
+    if (typeof content !== "string") return null;
+    bodies.push(content);
   }
-  if (mail.broadcast > 0 && policy === "all") {
-    return session.idle
-      ? { deliverAs: "followUp", triggerTurn: true }
-      : { deliverAs: "followUp", triggerTurn: false };
+  return bodies;
+}
+
+/**
+ * True when every document in the delivered content is an ack. Accepts the three shapes
+ * the delivery script has produced: one document, a JSON array of documents, and one
+ * document per line. Anything unparseable or empty is NOT ack-only — it fails open to the
+ * gate, because an unrecognised body must never be dropped silently.
+ */
+export function isAckBatch(content: unknown): boolean {
+  if (typeof content !== "string") return false;
+  const text = content.trim();
+  if (text === "") return false;
+  const candidates: unknown[] = [];
+  try {
+    candidates.push(JSON.parse(text));
+  } catch {
+    // not a single JSON value — a JSONL batch may still be one
   }
-  return { deliverAs: "steer", triggerTurn: false };
+  const lines = text.split("\n").filter((line) => line.trim() !== "");
+  if (lines.length > 1) {
+    try {
+      candidates.push(lines.map((line) => JSON.parse(line)));
+    } catch {
+      // a line that is not JSON leaves only the single-value candidate
+    }
+  }
+  for (const candidate of candidates) {
+    const bodies = deliveredBodies(candidate);
+    if (bodies !== null && bodies.length > 0 && bodies.every(isAckContent)) return true;
+  }
+  return false;
+}
+
+/**
+ * One-line human summary of a delivered batch, for the decision dialog's title. The user
+ * must see WHAT they are deciding about: without this the card offers act / queue /
+ * discard for a batch they cannot read. User-only (a dialog title), never agent context.
+ */
+export function summarizeMailBatch(content: unknown, cap = 120): string {
+  const text = typeof content === "string" ? content.trim() : "";
+  let bodies: string[] = [];
+  if (text !== "") {
+    try {
+      bodies = deliveredBodies(JSON.parse(text)) ?? [];
+    } catch {
+      bodies = [];
+    }
+    if (bodies.length === 0 && text.split("\n").every((line) => line.trim() === "" || line.trim().startsWith("{"))) {
+      try {
+        bodies = deliveredBodies(text.split("\n").filter((line) => line.trim() !== "").map((line) => JSON.parse(line))) ?? [];
+      } catch {
+        bodies = [];
+      }
+    }
+  }
+  if (bodies.length === 0) return "1 new message";
+  const first = bodies[0]!.replace(/\s+/g, " ").trim();
+  const excerpt = first.length > cap ? `${first.slice(0, cap)}…` : first;
+  const label = bodies.length === 1 ? "1 new message" : `${bodies.length} new messages`;
+  const more = bodies.length > 1 ? ` (+${bodies.length - 1} more)` : "";
+  return `${label} — \u201c${excerpt}\u201d${more}`;
+}
+
+/**
+ * The route for one delivered batch, before any UI: acks are dropped, an idle eligible
+ * batch is offered to the user, everything else queues for the next prompt. A busy session
+ * is never steered — mail does not take priority over running work.
+ */
+export function decideMail(input: { ackOnly: boolean; idle: boolean; wakeEligible: boolean }): MailRoute {
+  if (input.ackOnly) return "discard";
+  if (input.idle && input.wakeEligible) return "gate";
+  return "queue";
+}
+
+/** The pi send options for one decision; `discard` sends nothing at all. */
+export interface MailRouting {
+  deliverAs: "followUp" | "nextTurn";
+  triggerTurn: boolean;
+}
+
+/** act starts a turn, queue waits for the next prompt, discard returns null. */
+export function routeDecision(decision: MailDecision, idle = false): MailRouting | null {
+  if (decision === "act") return { deliverAs: "followUp", triggerTurn: true };
+  // Idle: append to the session now. Busy: pi would hand an appended card to the running
+  // turn, so it waits (in memory) for the next prompt.
+  if (decision === "queue") return { deliverAs: idle ? "followUp" : "nextTurn", triggerTurn: false };
+  return null;
+}
+
+/** The labels the dialog offers, in order. */
+export function gateChoices(): string[] {
+  return [...GATE_LABELS];
+}
+
+/** The decision behind a dialog answer; an unanswered or unknown answer queues. */
+export function decisionFromChoice(choice: string | undefined | null): MailDecision {
+  const index = choice === undefined || choice === null ? -1 : GATE_LABELS.indexOf(choice as (typeof GATE_LABELS)[number]);
+  return index >= 0 ? GATE_DECISIONS[index]! : "queue";
 }
 
 // ---------------------------------------------------------------------------

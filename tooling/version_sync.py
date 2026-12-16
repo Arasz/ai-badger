@@ -7,6 +7,7 @@ index_build) index.json.
 literals in lockstep with it:
 
   .claude-plugin/plugin.json       -> top-level "version"
+  .codex-plugin/plugin.json        -> top-level "version", when the file exists
   .claude-plugin/marketplace.json  -> "version" of every plugins[] entry named like plugin.json
   index.json                       -> "frameworkVersion" (via index_build)
   every other shipped *.json with a top-level "frameworkVersion" -> that field (N-1)
@@ -47,6 +48,7 @@ import release_paths
 
 PLUGIN_MANIFEST = Path(".claude-plugin/plugin.json")
 MARKETPLACE_MANIFEST = Path(".claude-plugin/marketplace.json")
+CODEX_PLUGIN_MANIFEST = Path(".codex-plugin/plugin.json")
 
 # The one field name a stamp target carries, shared with the scaffold manifest (N-1 uses the
 # same key badger_lib already reads for it).
@@ -61,6 +63,16 @@ def _plugin_mismatches(plugin_data: Dict[str, Any], version: str) -> List[Tuple[
     if current != version:
         return [(PLUGIN_MANIFEST.as_posix(), current, version)]
     return []
+
+
+def _codex_mismatches(root: Path, version: str) -> List[Tuple[str, Any, str]]:
+    path = root / CODEX_PLUGIN_MANIFEST
+    if not path.is_file():
+        return []
+    current = bl.load_json(path).get("version")
+    if current == version:
+        return []
+    return [(CODEX_PLUGIN_MANIFEST.as_posix(), current, version)]
 
 
 def _marketplace_mismatches(
@@ -144,6 +156,12 @@ def sync(root: Path, version: str) -> None:
     plugin_data["version"] = version
     bl.dump_json(plugin_path, plugin_data)
 
+    codex_path = root / CODEX_PLUGIN_MANIFEST
+    if codex_path.is_file():
+        codex_data = bl.load_json(codex_path)
+        codex_data["version"] = version
+        bl.dump_json(codex_path, codex_data)
+
     marketplace_path = root / MARKETPLACE_MANIFEST
     marketplace_data = bl.load_json(marketplace_path)
     for entry in marketplace_data.get("plugins", []):
@@ -224,6 +242,7 @@ def check(root: Path, version: str) -> int:
     marketplace_data = bl.load_json(root / MARKETPLACE_MANIFEST)
 
     mismatches = _plugin_mismatches(plugin_data, version)
+    mismatches += _codex_mismatches(root, version)
     mismatches += _marketplace_mismatches(marketplace_data, version, plugin_data.get("name"))
     mismatches += _stamp_target_mismatches(root, version)
     stale_stamps = _scaffold_stamp_mismatches(root, version)
