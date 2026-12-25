@@ -19,6 +19,7 @@ When cutting a release:
 <!-- changelog-index:start -->
 | Version | Entry |
 |---|---|
+| 0.224.1 | [PyYAML, pytest-xdist and CodeQL updates](0.224.1-dependency-bumps.md) |
 | 0.224.0 | [pi mail waits for you; old Codex hooks and version label fixed](0.224.0-pi-mail-gate-and-codex-cleanup.md) |
 | 0.223.0 | [the ai-raccoon-memory skill and its hooks are removed](0.223.0-remove-ai-raccoon-memory.md) |
 | 0.222.1 | [0.222.1: planner depth limit no longer depends on the Python version](0.222.1-local-test-failures.md) |
